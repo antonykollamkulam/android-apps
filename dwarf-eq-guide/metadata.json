@@ -1,0 +1,6 @@
+{
+  "name": "Dwarf EQ Guide",
+  "description": "An intuitive mobile app to help set the Dwarf 3 telescope in EQ mode with visual alignment guides, star-field verification, and object suggestions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

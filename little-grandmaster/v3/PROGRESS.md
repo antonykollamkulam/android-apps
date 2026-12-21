@@ -1,0 +1,1 @@
+- N-10 DONE: ContentRepo.deferHeavy + preloadAll (mates, puzzles, challenges, gm in a background thread); AppState init no longer calls ensureDaily at a real start; ensureToday after preload. Audit: lessons.json (108 KB) still read in init (fast, needed first frame); test n10 in Q322UiTest

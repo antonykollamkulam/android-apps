@@ -1,0 +1,6 @@
+{
+  "name": "Chess Sparks",
+  "description": "Fun, voice-guided chess academy for kids with interactive tutorials, puzzles, friendly AI coach, and practice matches.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,5126 @@
+{
+ "version": 1,
+ "phases": [
+  {
+   "id": 1,
+   "title": "Recap & Superpowers",
+   "emoji": "🌟",
+   "units": [
+    "p1u1",
+    "p1u2",
+    "p1u3",
+    "p1u4",
+    "p1u5",
+    "p1u6"
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Openings",
+   "emoji": "🚀",
+   "units": [
+    "p2u1",
+    "p2u2"
+   ],
+   "comingSoon": []
+  },
+  {
+   "id": 3,
+   "title": "Middlegame",
+   "emoji": "⚔️",
+   "units": [
+    "p3u1",
+    "p3u2"
+   ],
+   "comingSoon": []
+  },
+  {
+   "id": 4,
+   "title": "Endgames",
+   "emoji": "🏁",
+   "units": [
+    "p4u1",
+    "p4u2"
+   ],
+   "comingSoon": []
+  },
+  {
+   "id": 5,
+   "title": "Tournament",
+   "emoji": "🏆",
+   "units": [
+    "p5u1"
+   ],
+   "comingSoon": []
+  }
+ ],
+ "units": [
+  {
+   "id": "p1u1",
+   "phase": 1,
+   "title": "Meet the Pieces",
+   "emoji": "♞",
+   "lessons": [
+    "p1-board",
+    "p1-pawn1",
+    "p1-pawn2",
+    "p1-king",
+    "p1-rook1",
+    "p1-rook2",
+    "p1-knight1",
+    "p1-knight2",
+    "p1-bishop1",
+    "p1-bishop2",
+    "p1-queen",
+    "p1u1-check"
+   ],
+   "color": "#6366F1"
+  },
+  {
+   "id": "p1u2",
+   "phase": 1,
+   "title": "Superpowers",
+   "emoji": "✨",
+   "lessons": [
+    "p1-promo",
+    "p1-castle1",
+    "p1-castle2",
+    "p1-ep",
+    "p1-values",
+    "p1u2-check"
+   ],
+   "color": "#F59E0B"
+  },
+  {
+   "id": "p1u3",
+   "phase": 1,
+   "title": "Check & Checkmate",
+   "emoji": "👑",
+   "lessons": [
+    "p1-check1",
+    "p1-check2",
+    "p1-mate1",
+    "p1-mate2",
+    "p1-safe",
+    "p1-kqk",
+    "p1-ladder",
+    "p1-opposition",
+    "p1-gm-mates",
+    "p1u3-check"
+   ],
+   "color": "#EF4444"
+  },
+  {
+   "id": "p1u4",
+   "phase": 1,
+   "title": "Checkmate Ladder: Mate in 1",
+   "emoji": "📖",
+   "lessons": [
+    "p1-m1-intro"
+   ],
+   "color": "#8B5CF6",
+   "pages": "m1"
+  },
+  {
+   "id": "p1u5",
+   "phase": 1,
+   "title": "Checkmate Ladder: Mate in 2",
+   "emoji": "🧗",
+   "lessons": [
+    "p1-m2-intro"
+   ],
+   "color": "#EC4899",
+   "pages": "m2"
+  },
+  {
+   "id": "p1u6",
+   "phase": 1,
+   "title": "Checkmate Ladder: Mate in 3",
+   "emoji": "🏔️",
+   "lessons": [
+    "p1-m3-intro"
+   ],
+   "color": "#14B8A6",
+   "pages": "m3"
+  },
+  {
+   "id": "p2u1",
+   "phase": 2,
+   "title": "Opening Rules & the Italian",
+   "emoji": "🍕",
+   "lessons": [
+    "p2-centre",
+    "p2-develop",
+    "p2-castle-early",
+    "p2-queen-early",
+    "p2-italian",
+    "p2-opera",
+    "p2u1-check"
+   ],
+   "color": "#10B981"
+  },
+  {
+   "id": "p2u2",
+   "phase": 2,
+   "title": "Opening Adventures",
+   "emoji": "🗺️",
+   "color": "#0EA5E9",
+   "lessons": [
+    "p2-scotch",
+    "p2-gambit",
+    "p2-caro",
+    "p2-qgambit",
+    "p2u2-check"
+   ]
+  },
+  {
+   "id": "p3u1",
+   "phase": 3,
+   "title": "Tactic Tricks",
+   "emoji": "🎯",
+   "color": "#8B5CF6",
+   "lessons": [
+    "p3-fork",
+    "p3-pin",
+    "p3-skewer",
+    "p3-discover",
+    "p3u1-check"
+   ]
+  },
+  {
+   "id": "p3u2",
+   "phase": 3,
+   "title": "Attack & Plans",
+   "emoji": "🔥",
+   "color": "#EF4444",
+   "lessons": [
+    "p3-attack",
+    "p3-open-file",
+    "p3-passed",
+    "p3-defend",
+    "p3u2-check"
+   ]
+  },
+  {
+   "id": "p4u1",
+   "phase": 4,
+   "title": "Pawn Endings",
+   "emoji": "♟️",
+   "color": "#F59E0B",
+   "lessons": [
+    "p4-square",
+    "p4-keysq",
+    "p4-active-king",
+    "p4u1-check"
+   ]
+  },
+  {
+   "id": "p4u2",
+   "phase": 4,
+   "title": "Rook & Minor Endings",
+   "emoji": "🌉",
+   "color": "#14B8A6",
+   "lessons": [
+    "p4-lucena",
+    "p4-philidor",
+    "p4-minor",
+    "p4u2-check"
+   ]
+  },
+  {
+   "id": "p5u1",
+   "phase": 5,
+   "title": "Tournament Ready",
+   "emoji": "🏆",
+   "color": "#EC4899",
+   "lessons": [
+    "p5-notation",
+    "p5-clock",
+    "p5-manners",
+    "p5u1-check"
+   ]
+  }
+ ],
+ "lessons": [
+  {
+   "id": "p1-board",
+   "unit": "p1u1",
+   "title": "The Chess Board",
+   "emoji": "🏁",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Hi! I'm Piper. This is the chess board. It has 64 squares, light and dark.",
+     "fen": "8/8/8/8/8/8/8/8 w - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "Look at the corner by your right hand. It is always a light square. Light on the right!",
+     "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
+     "marks": [
+      "h1"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "Lines going up are called files. Lines going across are called ranks.",
+     "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "e1",
+       "e8"
+      ],
+      [
+       "a4",
+       "h4"
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Here comes the army! Every piece has its own home square.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "moves": []
+    },
+    {
+     "type": "quiz",
+     "say": "Which corner square is by your right hand?",
+     "options": [
+      "Light",
+      "Dark"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "How many squares are on the board?",
+     "options": [
+      "32",
+      "64",
+      "100"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "quiz",
+     "say": "Who moves first in chess?",
+     "options": [
+      "White",
+      "Black"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": []
+  },
+  {
+   "id": "p1-rook1",
+   "unit": "p1u1",
+   "title": "Rook Roads",
+   "emoji": "🏰",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the rook. It looks like a castle tower.",
+     "fen": "8/8/8/8/3R4/8/8/8 w - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "The rook zooms in straight lines: up, down, left and right. As far as it likes!",
+     "fen": "8/8/8/8/3R4/8/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "d4",
+       "d8"
+      ],
+      [
+       "d4",
+       "d1"
+      ],
+      [
+       "d4",
+       "a4"
+      ],
+      [
+       "d4",
+       "h4"
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Watch the rook zoom across the board.",
+     "fen": "7k/8/8/8/8/4K3/8/R7 w - - 0 1",
+     "moves": []
+    },
+    {
+     "type": "stars",
+     "say": "Move the rook onto the star!",
+     "fen": "1R6/8/8/8/8/8/8/8 w - - 0 1",
+     "hero": "b8",
+     "stars": [
+      "h7"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Move the rook onto the star!",
+     "fen": "3R4/8/8/8/8/8/8/8 w - - 0 1",
+     "hero": "d8",
+     "stars": [
+      "e4"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Move the rook onto the star!",
+     "fen": "8/8/8/8/R7/8/8/8 w - - 0 1",
+     "hero": "a4",
+     "stars": [
+      "d2"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with your rook!",
+     "fen": "4R3/8/8/8/8/8/8/8 w - - 0 1",
+     "hero": "e8",
+     "stars": [
+      "b3",
+      "c6"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with your rook!",
+     "fen": "8/8/4R3/8/8/8/8/8 w - - 0 1",
+     "hero": "e6",
+     "stars": [
+      "b2",
+      "a4"
+     ],
+     "par": 4
+    },
+    {
+     "type": "tap",
+     "say": "Tap every square the rook can go to.",
+     "fen": "8/8/8/8/3R4/8/8/8 w - - 0 1",
+     "hero": "d4",
+     "answer": [
+      "a4",
+      "b4",
+      "c4",
+      "d1",
+      "d2",
+      "d3",
+      "d5",
+      "d6",
+      "d7",
+      "d8",
+      "e4",
+      "f4",
+      "g4",
+      "h4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "How does the rook move?",
+     "options": [
+      "Straight lines",
+      "Diagonals",
+      "Jumping"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "rook"
+   ]
+  },
+  {
+   "id": "p1-rook2",
+   "unit": "p1u1",
+   "title": "Rook Captures",
+   "emoji": "🍎",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "The rook can't jump over pieces. Its own pieces block the road.",
+     "fen": "8/8/8/8/P7/8/3P4/R7 w - - 0 1",
+     "marks": [
+      "a4",
+      "d2"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "To capture, the rook lands on an enemy piece and takes its place.",
+     "fen": "8/8/p7/8/8/8/8/R7 w - - 0 1",
+     "arrows": [
+      [
+       "a1",
+       "a6"
+      ]
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Collect all the stars. Watch out for the pawns in the way!",
+     "fen": "8/5P2/8/4P3/8/5R2/8/8 w - - 0 1",
+     "hero": "f3",
+     "stars": [
+      "h4",
+      "a8",
+      "f2"
+     ],
+     "par": 5
+    },
+    {
+     "type": "stars",
+     "say": "Collect all the stars. Watch out for the pawns in the way!",
+     "fen": "4R3/8/8/8/6P1/7P/P7/8 w - - 0 1",
+     "hero": "e8",
+     "stars": [
+      "b1",
+      "b4",
+      "h8"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect all the stars. Watch out for the pawns in the way!",
+     "fen": "8/6R1/8/8/5P2/2P5/P7/8 w - - 0 1",
+     "hero": "g7",
+     "stars": [
+      "g8",
+      "h2",
+      "h6"
+     ],
+     "par": 4
+    },
+    {
+     "type": "move",
+     "say": "Capture the black knight with your rook!",
+     "fen": "6k1/1n3ppp/8/8/8/8/1R6/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "b2b7"
+     ],
+     "hint": "Look straight up from your rook."
+    },
+    {
+     "type": "move",
+     "say": "Which rook move takes the bishop?",
+     "fen": "6k1/8/8/8/8/R4b2/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "a3f3"
+     ],
+     "hint": "Zoom along the row."
+    },
+    {
+     "type": "quiz",
+     "say": "Can a rook jump over a piece?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "playout",
+     "say": "Rook War! Gobble all three black pawns before one becomes a queen.",
+     "fen": "6k1/8/1p1p1p2/8/8/8/8/R5K1 w - - 0 1",
+     "goal": "clear",
+     "maxMoves": 14,
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "rook"
+   ]
+  },
+  {
+   "id": "p1-bishop1",
+   "unit": "p1u1",
+   "title": "Bishop Slides",
+   "emoji": "⛪",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the bishop. It wears a pointy hat.",
+     "fen": "8/8/8/8/3B4/8/8/8 w - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "The bishop slides on diagonals, corner to corner.",
+     "fen": "8/8/8/8/3B4/8/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "d4",
+       "h8"
+      ],
+      [
+       "d4",
+       "a7"
+      ],
+      [
+       "d4",
+       "a1"
+      ],
+      [
+       "d4",
+       "g1"
+      ]
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "A bishop on a light square stays on light squares forever!",
+     "fen": "8/8/8/8/2B2B2/8/8/8 w - - 0 1",
+     "marks": [
+      "c4",
+      "f4"
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Slide the bishop onto the star!",
+     "fen": "8/8/8/8/8/8/8/1B6 w - - 0 1",
+     "hero": "b1",
+     "stars": [
+      "b5"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Slide the bishop onto the star!",
+     "fen": "8/8/8/8/8/8/6B1/8 w - - 0 1",
+     "hero": "g2",
+     "stars": [
+      "d7"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Slide the bishop onto the star!",
+     "fen": "8/2B5/8/8/8/8/8/8 w - - 0 1",
+     "hero": "c7",
+     "stars": [
+      "b2"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with your bishop!",
+     "fen": "8/8/8/8/8/8/1B6/8 w - - 0 1",
+     "hero": "b2",
+     "stars": [
+      "f8",
+      "h2"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with your bishop!",
+     "fen": "8/8/8/8/8/2B5/8/8 w - - 0 1",
+     "hero": "c3",
+     "stars": [
+      "e3",
+      "h6"
+     ],
+     "par": 3
+    },
+    {
+     "type": "tap",
+     "say": "Tap every square the bishop can reach.",
+     "fen": "8/8/8/4B3/8/8/8/8 w - - 0 1",
+     "hero": "e5",
+     "answer": [
+      "a1",
+      "b2",
+      "b8",
+      "c3",
+      "c7",
+      "d4",
+      "d6",
+      "f4",
+      "f6",
+      "g3",
+      "g7",
+      "h2",
+      "h8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "How does the bishop move?",
+     "options": [
+      "Straight lines",
+      "Diagonals",
+      "Jumping"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "bishop"
+   ]
+  },
+  {
+   "id": "p1-bishop2",
+   "unit": "p1u1",
+   "title": "Bishop Captures",
+   "emoji": "🎯",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Like the rook, the bishop stops when something is in the way.",
+     "fen": "8/8/8/8/8/4P3/8/2B5 w - - 0 1",
+     "marks": [
+      "e3"
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars. Go around the pawns!",
+     "fen": "8/B7/2P5/8/5P2/5P2/8/8 w - - 0 1",
+     "hero": "a7",
+     "stars": [
+      "f8",
+      "h8",
+      "b4"
+     ],
+     "par": 5
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars. Go around the pawns!",
+     "fen": "8/1P6/8/3PB3/8/8/1P6/8 w - - 0 1",
+     "hero": "e5",
+     "stars": [
+      "c7",
+      "h2",
+      "f6"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars. Go around the pawns!",
+     "fen": "8/8/P7/8/8/3P4/8/2B5 w - - 0 1",
+     "hero": "c1",
+     "stars": [
+      "a7",
+      "g3",
+      "f2"
+     ],
+     "par": 4
+    },
+    {
+     "type": "move",
+     "say": "Capture the black rook with your bishop!",
+     "fen": "k7/6r1/8/8/8/8/1B6/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "b2g7"
+     ],
+     "hint": "Follow the long diagonal."
+    },
+    {
+     "type": "move",
+     "say": "Take the free knight!",
+     "fen": "4k3/8/8/1n6/8/8/8/4KB2 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "f1b5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "A bishop on a dark square can reach...",
+     "options": [
+      "Only dark squares",
+      "Only light squares",
+      "Any square"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "playout",
+     "say": "Bishop War! Slide and gobble both pawns before one becomes a queen.",
+     "fen": "k7/2p5/4p3/8/8/8/8/2B3K1 w - - 0 1",
+     "goal": "clear",
+     "maxMoves": 14,
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "bishop"
+   ]
+  },
+  {
+   "id": "p1-queen",
+   "unit": "p1u1",
+   "title": "The Mighty Queen",
+   "emoji": "👑",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "The queen is the strongest piece. She moves like a rook and a bishop together!",
+     "fen": "8/8/8/8/3Q4/8/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "d4",
+       "d8"
+      ],
+      [
+       "d4",
+       "h8"
+      ],
+      [
+       "d4",
+       "h4"
+      ],
+      [
+       "d4",
+       "g1"
+      ]
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars with your queen!",
+     "fen": "8/8/8/8/7Q/8/8/8 w - - 0 1",
+     "hero": "h4",
+     "stars": [
+      "g7",
+      "b5"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars with your queen!",
+     "fen": "8/8/8/8/8/4Q3/8/8 w - - 0 1",
+     "hero": "e3",
+     "stars": [
+      "h2",
+      "f7"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars with your queen!",
+     "fen": "8/8/8/8/5Q2/8/8/8 w - - 0 1",
+     "hero": "f4",
+     "stars": [
+      "g7",
+      "e5"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars. Pawns are in the way!",
+     "fen": "8/4PP2/7P/2Q5/8/8/6P1/8 w - - 0 1",
+     "hero": "c5",
+     "stars": [
+      "c1",
+      "h8",
+      "b2"
+     ],
+     "par": 3
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars. Pawns are in the way!",
+     "fen": "8/P3P3/4P3/8/8/4Q2P/8/8 w - - 0 1",
+     "hero": "e3",
+     "stars": [
+      "c6",
+      "a1",
+      "c1"
+     ],
+     "par": 4
+    },
+    {
+     "type": "tap",
+     "say": "Tap every square the queen can go to.",
+     "fen": "8/8/2P5/4P3/8/2Q5/8/8 w - - 0 1",
+     "hero": "c3",
+     "answer": [
+      "a1",
+      "a3",
+      "a5",
+      "b2",
+      "b3",
+      "b4",
+      "c1",
+      "c2",
+      "c4",
+      "c5",
+      "d2",
+      "d3",
+      "d4",
+      "e1",
+      "e3",
+      "f3",
+      "g3",
+      "h3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture the rook with your queen!",
+     "fen": "6k1/3r1ppp/8/8/8/8/8/3Q2K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d1d7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Take the bishop on a diagonal!",
+     "fen": "k7/8/6b1/8/8/8/2Q5/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "c2g6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "The queen moves like...",
+     "options": [
+      "A rook and a bishop",
+      "A knight",
+      "A pawn"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "playout",
+     "say": "Queen War! Gobble all four pawns with your queen.",
+     "fen": "7k/8/8/p1p1p1p1/8/8/8/3Q2K1 w - - 0 1",
+     "goal": "clear",
+     "maxMoves": 12,
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "queen"
+   ]
+  },
+  {
+   "id": "p1-knight1",
+   "unit": "p1u1",
+   "title": "Knight Hops",
+   "emoji": "🐴",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the knight, the horse. It moves in an L shape: two squares, then one to the side.",
+     "fen": "8/8/8/8/3N4/8/8/8 w - - 0 1",
+     "marks": [
+      "c6",
+      "e6",
+      "f5",
+      "f3",
+      "e2",
+      "c2",
+      "b3",
+      "b5"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "The knight is the only piece that can jump over other pieces!",
+     "fen": "8/8/8/8/8/8/PPP5/1N6 w - - 0 1",
+     "arrows": [
+      [
+       "b1",
+       "c3"
+      ]
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Hop the knight onto the star!",
+     "fen": "8/8/8/8/3N4/8/8/8 w - - 0 1",
+     "hero": "d4",
+     "stars": [
+      "e7"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Hop the knight onto the star!",
+     "fen": "8/8/1N6/8/8/8/8/8 w - - 0 1",
+     "hero": "b6",
+     "stars": [
+      "c3"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Hop the knight onto the star!",
+     "fen": "8/8/1N6/8/8/8/8/8 w - - 0 1",
+     "hero": "b6",
+     "stars": [
+      "e7"
+     ],
+     "par": 2
+    },
+    {
+     "type": "tap",
+     "say": "Tap all the squares this knight can jump to.",
+     "fen": "8/8/8/8/4N3/8/8/8 w - - 0 1",
+     "hero": "e4",
+     "answer": [
+      "c3",
+      "c5",
+      "d2",
+      "d6",
+      "f2",
+      "f6",
+      "g3",
+      "g5"
+     ]
+    },
+    {
+     "type": "tap",
+     "say": "Knights in the corner have fewer jumps. Tap them all!",
+     "fen": "8/8/8/8/8/8/8/N7 w - - 0 1",
+     "hero": "a1",
+     "answer": [
+      "b3",
+      "c2"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Can a knight jump over pieces?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "knight"
+   ]
+  },
+  {
+   "id": "p1-knight2",
+   "unit": "p1u1",
+   "title": "Knight's Maze",
+   "emoji": "🌀",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Knights need a few hops to go far. Let's practise!",
+     "fen": "8/8/8/8/8/8/8/1N6 w - - 0 1"
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with the knight!",
+     "fen": "8/8/8/8/8/3N4/8/8 w - - 0 1",
+     "hero": "d3",
+     "stars": [
+      "f7",
+      "b7"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with the knight!",
+     "fen": "8/8/8/8/N7/8/8/8 w - - 0 1",
+     "hero": "a4",
+     "stars": [
+      "b5",
+      "b1"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect both stars with the knight!",
+     "fen": "8/8/6N1/8/8/8/8/8 w - - 0 1",
+     "hero": "g6",
+     "stars": [
+      "e8",
+      "f7"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars! Hop over the pawns.",
+     "fen": "8/6P1/7N/8/4P2P/8/8/8 w - - 0 1",
+     "hero": "h6",
+     "stars": [
+      "g3",
+      "h5"
+     ],
+     "par": 3
+    },
+    {
+     "type": "stars",
+     "say": "Collect the stars! Hop over the pawns.",
+     "fen": "8/P7/8/6P1/8/2P5/1N5P/8 w - - 0 1",
+     "hero": "b2",
+     "stars": [
+      "c5",
+      "c1"
+     ],
+     "par": 4
+    },
+    {
+     "type": "move",
+     "say": "Capture the queen with your knight!",
+     "fen": "k7/3q4/8/4N3/8/8/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "e5d7"
+     ],
+     "hint": "Two up, one to the side."
+    },
+    {
+     "type": "move",
+     "say": "Find the knight jump that takes the rook!",
+     "fen": "7k/8/8/1r6/8/2N5/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "c3b5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "How does the knight move?",
+     "options": [
+      "In an L shape",
+      "Straight lines",
+      "One square"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "playout",
+     "say": "Knight War! Hop and gobble both pawns before one becomes a queen.",
+     "fen": "7k/1p4p1/8/8/8/8/8/4N1K1 w - - 0 1",
+     "goal": "clear",
+     "maxMoves": 16,
+     "hint": "Get in front of a pawn, then catch it.",
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "knight"
+   ]
+  },
+  {
+   "id": "p1-king",
+   "unit": "p1u1",
+   "title": "The King",
+   "emoji": "🤴",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the king, the most important piece. He moves one square in any direction.",
+     "fen": "8/8/8/8/4K3/8/8/8 w - - 0 1",
+     "marks": [
+      "d3",
+      "d4",
+      "d5",
+      "e3",
+      "e5",
+      "f3",
+      "f4",
+      "f5"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "The king must never step where an enemy can capture him.",
+     "fen": "4k3/8/8/8/8/8/r7/4K3 w - - 0 1",
+     "marks": [
+      "d2",
+      "e2",
+      "f2"
+     ]
+    },
+    {
+     "type": "stars",
+     "say": "Walk the king to the star!",
+     "fen": "8/8/8/8/8/8/8/2K5 w - - 0 1",
+     "hero": "c1",
+     "stars": [
+      "d2"
+     ],
+     "par": 1
+    },
+    {
+     "type": "stars",
+     "say": "Walk the king to the star!",
+     "fen": "8/8/8/8/8/3K4/8/8 w - - 0 1",
+     "hero": "d3",
+     "stars": [
+      "f4"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Walk the king to the star!",
+     "fen": "8/8/K7/8/8/8/8/8 w - - 0 1",
+     "hero": "a6",
+     "stars": [
+      "c3"
+     ],
+     "par": 3
+    },
+    {
+     "type": "stars",
+     "say": "Walk the king to both stars!",
+     "fen": "8/8/8/8/8/2K5/8/8 w - - 0 1",
+     "hero": "c3",
+     "stars": [
+      "c7",
+      "a5"
+     ],
+     "par": 4
+    },
+    {
+     "type": "stars",
+     "say": "Walk the king to both stars!",
+     "fen": "8/8/8/5K2/8/8/8/8 w - - 0 1",
+     "hero": "f5",
+     "stars": [
+      "h8",
+      "f7"
+     ],
+     "par": 4
+    },
+    {
+     "type": "move",
+     "say": "Your king is in danger! Move him to a safe square.",
+     "fen": "k3r3/8/8/8/4K3/8/8/8 w - - 0 1",
+     "goal": "escape",
+     "accept": [
+      "e4f5",
+      "e4d5",
+      "e4f4",
+      "e4d4",
+      "e4f3",
+      "e4d3"
+     ],
+     "hint": "Step off the rook's road."
+    },
+    {
+     "type": "quiz",
+     "say": "How far can the king move?",
+     "options": [
+      "One square",
+      "Two squares",
+      "As far as he likes"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "playout",
+     "say": "King Catch! Walk your king and gobble the black pawn before it becomes a queen.",
+     "fen": "7k/8/8/8/2p5/8/8/4K3 w - - 0 1",
+     "goal": "clear",
+     "maxMoves": 8,
+     "hint": "Walk toward the pawn's path.",
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "king"
+   ]
+  },
+  {
+   "id": "p1-pawn1",
+   "unit": "p1u1",
+   "title": "Pawn Steps",
+   "emoji": "♟️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the pawn. Pawns march forward, one square at a time.",
+     "fen": "8/8/8/8/8/4P3/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "e3",
+       "e4"
+      ]
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "On its very first move, a pawn may take two steps!",
+     "fen": "8/8/8/8/8/8/4P3/8 w - - 0 1",
+     "arrows": [
+      [
+       "e2",
+       "e4"
+      ]
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "Pawns capture differently: one square diagonally forward.",
+     "fen": "8/8/8/3pp3/4P3/8/8/8 w - - 0 1",
+     "arrows": [
+      [
+       "e4",
+       "d5"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Push the pawn two squares!",
+     "fen": "6k1/8/8/8/8/8/3P4/6K1 w - - 0 1",
+     "goal": "to",
+     "accept": [
+      "d2d4"
+     ],
+     "heroSquare": "d2"
+    },
+    {
+     "type": "move",
+     "say": "Capture with your pawn!",
+     "fen": "6k1/8/8/1np5/2P5/8/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "c4b5"
+     ],
+     "hint": "Pawns capture diagonally."
+    },
+    {
+     "type": "move",
+     "say": "Which pawn can capture the bishop?",
+     "fen": "6k1/8/8/6b1/5P2/P3P3/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "f4g5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Which way do pawns capture?",
+     "options": [
+      "Straight ahead",
+      "Diagonally forward",
+      "Backwards"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "pawn"
+   ]
+  },
+  {
+   "id": "p1-pawn2",
+   "unit": "p1u1",
+   "title": "Pawn Wars",
+   "emoji": "⚔️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "In Pawn Wars, only pawns play. Get a pawn to the last row to win!",
+     "fen": "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Black's pawn is blocking yours. Pawns can't capture straight ahead! Push a different pawn.",
+     "fen": "k7/8/8/3p4/3P4/8/6P1/K7 w - - 0 1",
+     "goal": "to",
+     "accept": [
+      "g2g4"
+     ],
+     "heroSquare": "g2"
+    },
+    {
+     "type": "move",
+     "say": "Capture the pawn and open the road!",
+     "fen": "7k/8/8/3p1p2/4P3/8/8/K7 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "e4d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Race! Push your pawn closer to the end.",
+     "fen": "2k5/8/8/7P/8/8/8/K7 w - - 0 1",
+     "goal": "to",
+     "accept": [
+      "h5h6"
+     ],
+     "heroSquare": "h5"
+    },
+    {
+     "type": "quiz",
+     "say": "Can a pawn move backwards?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "playout",
+     "say": "Pawn Wars! Only pawns fight. Make a queen first to win!",
+     "fen": "7k/pppp4/8/8/8/8/PPPP4/7K w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 20,
+     "hint": "Capture black pawns that come close, and race a free pawn!",
+     "rung": 0,
+     "opponent": "ladder"
+    }
+   ],
+   "teaches": [
+    "pawn"
+   ]
+  },
+  {
+   "id": "p1u1-check",
+   "unit": "p1u1",
+   "title": "Piece Party: Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "stars",
+     "say": "Rook test: collect the stars!",
+     "fen": "8/8/8/8/8/2P5/8/R7 w - - 0 1",
+     "hero": "a1",
+     "stars": [
+      "a8",
+      "h8"
+     ],
+     "par": 2
+    },
+    {
+     "type": "stars",
+     "say": "Bishop test: collect the stars!",
+     "fen": "8/8/8/8/8/4P3/8/2B5 w - - 0 1",
+     "hero": "c1",
+     "stars": [
+      "a3",
+      "h6"
+     ],
+     "par": 3
+    },
+    {
+     "type": "stars",
+     "say": "Knight test: hop to the star!",
+     "fen": "8/8/8/8/8/8/8/6N1 w - - 0 1",
+     "hero": "g1",
+     "stars": [
+      "e4"
+     ],
+     "par": 3
+    },
+    {
+     "type": "stars",
+     "say": "Queen test: collect the stars!",
+     "fen": "8/8/8/8/3P4/8/8/3Q4 w - - 0 1",
+     "hero": "d1",
+     "stars": [
+      "h5",
+      "a4"
+     ],
+     "par": 3
+    },
+    {
+     "type": "move",
+     "say": "Capture the rook!",
+     "fen": "7k/8/r7/8/8/8/4B3/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "e2a6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture with the knight!",
+     "fen": "7k/8/8/4q3/8/5N2/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "f3e5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture with a pawn!",
+     "fen": "7k/8/8/4r3/3P4/8/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d4e5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Which piece can jump?",
+     "options": [
+      "Knight",
+      "Bishop",
+      "Rook"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "Which piece is strongest?",
+     "options": [
+      "Pawn",
+      "Queen",
+      "Knight"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "quiz",
+     "say": "The king moves...",
+     "options": [
+      "One square",
+      "Like a rook"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [],
+   "pass": 0.8
+  },
+  {
+   "id": "p1-promo",
+   "unit": "p1u2",
+   "title": "Pawn Becomes a Queen",
+   "emoji": "✨",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "When a pawn reaches the very last row, it turns into a new piece. Most of the time, pick a queen!",
+     "fen": "8/4P3/8/8/8/7k/8/K7 w - - 0 1"
+    },
+    {
+     "type": "demo",
+     "say": "Watch! The pawn steps to the end and becomes a queen.",
+     "fen": "8/4P3/8/8/8/7k/8/K7 w - - 0 1",
+     "moves": [
+      "e7e8q"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Push your pawn to the end and make a queen!",
+     "fen": "8/1P4k1/8/8/8/8/8/6K1 w - - 0 1",
+     "goal": "promote",
+     "accept": [
+      "b7b8q"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture and promote at the same time!",
+     "fen": "6nr/6P1/2k5/8/8/8/8/K7 w - - 0 1",
+     "goal": "promote",
+     "accept": [
+      "g7h8q"
+     ],
+     "hint": "Pawns capture diagonally, even when they promote."
+    },
+    {
+     "type": "move",
+     "say": "Promote with check!",
+     "fen": "7k/3P4/8/8/8/8/8/K7 w - - 0 1",
+     "goal": "promote",
+     "accept": [
+      "d7d8q"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Where must a pawn go to promote?",
+     "options": [
+      "The middle",
+      "The last row",
+      "Any corner"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "promotion"
+   ]
+  },
+  {
+   "id": "p1-castle1",
+   "unit": "p1u2",
+   "title": "Castling: The King Hides",
+   "emoji": "🏯",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Castling is a special move. The king steps two squares toward a rook, and the rook jumps over him.",
+     "fen": "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+     "arrows": [
+      [
+       "e1",
+       "g1"
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Short castling: king to g1, rook to f1. Now the king is safe in his castle.",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "moves": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Long castling: king to c1, rook to d1.",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "moves": [
+      "e1c1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Castle short! Move your king two squares toward the h-rook.",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ],
+     "hint": "Drag the king to g1."
+    },
+    {
+     "type": "move",
+     "say": "Now castle long!",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "goal": "castle",
+     "accept": [
+      "e1c1"
+     ],
+     "hint": "Drag the king to c1."
+    },
+    {
+     "type": "move",
+     "say": "Your knight and bishop are out of the way. Now castle!",
+     "fen": "rnbqk2r/pppp1ppp/5n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    }
+   ],
+   "teaches": [
+    "castling"
+   ]
+  },
+  {
+   "id": "p1-castle2",
+   "unit": "p1u2",
+   "title": "When You Can't Castle",
+   "emoji": "🚫",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "You can't castle if the king or that rook has moved before.",
+     "fen": "4k3/8/8/8/8/8/8/R3K2R w - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "You can't castle out of check, through check, or into check.",
+     "fen": "4kr2/8/8/8/8/8/8/R3K2R w KQ - 0 1",
+     "marks": [
+      "f1"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "The bishop watches f1. Can White castle short here?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1,
+     "fen": "4k3/8/8/8/2b5/8/8/R3K2R w KQ - 0 1"
+    },
+    {
+     "type": "quiz",
+     "say": "Nothing attacks the king's path. Can White castle short?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0,
+     "fen": "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Short castling is blocked, but long castling is fine. Castle long!",
+     "fen": "4k3/8/8/8/2b5/8/8/R3K2R w KQ - 0 1",
+     "goal": "castle",
+     "accept": [
+      "e1c1"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "The king is in check. Can he castle to escape?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1,
+     "fen": "4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1"
+    }
+   ],
+   "teaches": [
+    "castling"
+   ]
+  },
+  {
+   "id": "p1-ep",
+   "unit": "p1u2",
+   "title": "En Passant",
+   "emoji": "👻",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Here is a sneaky pawn trick called en passant. It means 'in passing'.",
+     "fen": "4k3/8/8/4P3/8/8/8/4K3 w - - 0 1"
+    },
+    {
+     "type": "demo",
+     "say": "Black's pawn jumps two squares and lands right next to yours.",
+     "fen": "4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1",
+     "moves": [
+      "d7d5"
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Your pawn can capture it as if it had moved only one square! You must do it right away.",
+     "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+     "moves": [
+      "e5d6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black's pawn just jumped past. Capture en passant!",
+     "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+     "goal": "ep",
+     "accept": [
+      "e5d6"
+     ],
+     "hint": "Move your pawn diagonally behind the black pawn."
+    },
+    {
+     "type": "move",
+     "say": "Again! Capture en passant.",
+     "fen": "6k1/8/8/5Pp1/8/8/8/1K6 w - g6 0 2",
+     "goal": "ep",
+     "accept": [
+      "f5g6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "This time you are Black. Capture en passant!",
+     "fen": "4k3/8/8/8/2Pp4/8/8/4K3 b - c3 0 1",
+     "goal": "ep",
+     "accept": [
+      "d4c3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "When can you capture en passant?",
+     "options": [
+      "Right after the pawn jumps",
+      "Any time later"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "en passant"
+   ]
+  },
+  {
+   "id": "p1-values",
+   "unit": "p1u2",
+   "title": "Piece Points",
+   "emoji": "🍬",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Pieces are worth different candy coins. Pawn 1, knight 3, bishop 3, rook 5, queen 9.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "The king is priceless. If he is trapped, the game is over!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "marks": [
+      "e1",
+      "e8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Which is worth more?",
+     "options": [
+      "Rook",
+      "Knight"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "Which is worth more?",
+     "options": [
+      "Queen",
+      "Two rooks",
+      "They are the same"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "quiz",
+     "say": "You give a knight and get a rook. Good trade?",
+     "options": [
+      "Good trade",
+      "Bad trade"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "You give a queen and get a pawn. Good trade?",
+     "options": [
+      "Good trade",
+      "Bad trade"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "move",
+     "say": "Take the most valuable piece you can!",
+     "fen": "7k/8/4q3/1r3p2/3N4/8/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d4e6"
+     ]
+    }
+   ],
+   "teaches": [
+    "values"
+   ]
+  },
+  {
+   "id": "p1u2-check",
+   "unit": "p1u2",
+   "title": "Superpowers: Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Make a queen!",
+     "fen": "8/2P3k1/8/8/8/8/8/6K1 w - - 0 1",
+     "goal": "promote",
+     "accept": [
+      "c7c8q"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Castle short!",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture en passant!",
+     "fen": "4k3/8/8/1pP5/8/8/8/4K3 w - b6 0 2",
+     "goal": "ep",
+     "accept": [
+      "c5b6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Can you castle through check?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "quiz",
+     "say": "Which is worth more?",
+     "options": [
+      "Bishop",
+      "Rook"
+     ],
+     "answer": 1
+    },
+    {
+     "type": "move",
+     "say": "Take the biggest piece!",
+     "fen": "7k/5r2/n7/8/2B5/8/8/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "c4f7"
+     ]
+    }
+   ],
+   "teaches": [],
+   "pass": 0.8
+  },
+  {
+   "id": "p1-check1",
+   "unit": "p1u3",
+   "title": "Check!",
+   "emoji": "⚡",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "When a piece attacks the king, it is called check. The king must escape right away!",
+     "fen": "4k3/8/8/8/8/8/8/K3R3 b - - 0 1",
+     "arrows": [
+      [
+       "e1",
+       "e8"
+      ]
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "There are three ways out: move the king, block the check, or capture the attacker.",
+     "fen": "4k3/8/8/8/8/8/8/K3R3 b - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Give check with your rook!",
+     "fen": "4k3/8/8/8/8/8/7R/K7 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "h2h8",
+      "h2e2"
+     ],
+     "hint": "Put the rook on the king's row or file."
+    },
+    {
+     "type": "move",
+     "say": "Give check with your bishop!",
+     "fen": "4k3/8/8/8/8/3B4/8/K7 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "d3g6",
+      "d3b5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Give check with your knight!",
+     "fen": "4k3/8/8/8/4N3/8/8/K7 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "e4f6",
+      "e4d6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Is the black king in check?",
+     "fen": "4k3/8/8/8/8/8/4Q3/K7 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 2,
+     "computed": "state"
+    }
+   ],
+   "teaches": [
+    "check"
+   ]
+  },
+  {
+   "id": "p1-check2",
+   "unit": "p1u3",
+   "title": "Escape the Check",
+   "emoji": "🏃",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Your king is in check! Move him to safety.",
+     "fen": "k3r3/8/8/8/8/8/3P1P2/4K3 w - - 0 1",
+     "goal": "escape",
+     "accept": [
+      "e1f1",
+      "e1d1"
+     ],
+     "hint": "Find a square the rook can't reach."
+    },
+    {
+     "type": "move",
+     "say": "Block the check with your bishop!",
+     "fen": "k3r3/8/8/6B1/8/8/3P1P2/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g5e3"
+     ],
+     "hint": "Put the bishop between the king and the rook, on a square where the rook can't take it."
+    },
+    {
+     "type": "move",
+     "say": "Capture the piece that gives check!",
+     "fen": "k2r4/8/8/8/8/8/4nPPP/3Q2K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d1e2"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Check from a knight can't be blocked. Escape!",
+     "fen": "k7/8/8/8/8/3n4/3PP3/4K3 w - - 0 1",
+     "goal": "escape",
+     "accept": [
+      "e1f1",
+      "e1d1",
+      "e2d3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Which check can you NOT block?",
+     "options": [
+      "Knight check",
+      "Rook check"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "check"
+   ]
+  },
+  {
+   "id": "p1-mate1",
+   "unit": "p1u3",
+   "title": "Checkmate!",
+   "emoji": "👑",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Checkmate means the king is in check and can't escape. Checkmate wins the game!",
+     "fen": "6k1/5ppp/8/8/8/8/8/1R4K1 w - - 0 1"
+    },
+    {
+     "type": "demo",
+     "say": "The rook gives check on the back row. The king's own pawns trap him. Checkmate!",
+     "fen": "6k1/5ppp/8/8/8/8/8/1R4K1 w - - 0 1",
+     "moves": [
+      "b1b8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Checkmate in one move!",
+     "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "a1a8"
+     ],
+     "hint": "Use the back row."
+    },
+    {
+     "type": "move",
+     "say": "Checkmate with the queen!",
+     "fen": "6k1/5ppp/8/8/8/8/8/Q5K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "a1a8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Queen checkmate! The king helps.",
+     "fen": "k7/8/1K6/8/8/8/7Q/8 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "h2h8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Find the checkmate!",
+     "fen": "6k1/r4ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "d1d8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Checkmate or just check?",
+     "fen": "1R4k1/5ppp/8/8/8/8/8/6K1 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 0,
+     "computed": "state"
+    }
+   ],
+   "teaches": [
+    "checkmate"
+   ]
+  },
+  {
+   "id": "p1-mate2",
+   "unit": "p1u3",
+   "title": "Checkmate or Stalemate?",
+   "emoji": "🤝",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Stalemate is when it's your turn, you are NOT in check, but you have no legal move. It's a draw!",
+     "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "Stalemate is a draw, so be careful! Always leave the king a square to move.",
+     "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+     "marks": [
+      "h8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What is this?",
+     "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 1,
+     "computed": "state"
+    },
+    {
+     "type": "quiz",
+     "say": "What is this?",
+     "fen": "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 0,
+     "computed": "state"
+    },
+    {
+     "type": "quiz",
+     "say": "What is this?",
+     "fen": "k7/2Q5/1K6/8/8/8/8/8 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 1,
+     "computed": "state"
+    },
+    {
+     "type": "quiz",
+     "say": "What is this?",
+     "fen": "k7/8/1K6/8/8/8/8/2Q5 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 3,
+     "computed": "state"
+    },
+    {
+     "type": "move",
+     "say": "Checkmate, not stalemate!",
+     "fen": "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "f1f8"
+     ]
+    }
+   ],
+   "teaches": [
+    "checkmate",
+    "stalemate"
+   ]
+  },
+  {
+   "id": "p1-safe",
+   "unit": "p1u3",
+   "title": "Is My Piece Safe?",
+   "emoji": "🛡️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Before every move, ask: can my piece be taken? A piece with no guard is hanging.",
+     "fen": "6k1/8/3p4/4N3/8/8/8/6K1 w - - 0 1",
+     "marks": [
+      "e5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black left a piece hanging. Take it for free!",
+     "fen": "6k1/5ppp/3b4/8/8/8/8/3R2K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d1d6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Take the free knight!",
+     "fen": "6k1/5pp1/8/7n/8/8/8/3Q2K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d1h5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Your knight is attacked by a pawn! Move it to a safe square.",
+     "fen": "6k1/8/3p4/4N3/8/8/8/6K1 w - - 0 1",
+     "goal": "safe",
+     "accept": [
+      "e5d7",
+      "e5g6",
+      "e5c6",
+      "e5g4",
+      "e5c4",
+      "e5f3",
+      "e5d3"
+     ],
+     "heroSquare": "e5"
+    },
+    {
+     "type": "move",
+     "say": "Your bishop is attacked! Save it.",
+     "fen": "7k/8/8/1p6/2B5/8/8/6K1 w - - 0 1",
+     "goal": "safe",
+     "accept": [
+      "c4f7",
+      "c4e6",
+      "c4d5",
+      "c4b5",
+      "c4d3",
+      "c4b3",
+      "c4e2",
+      "c4a2",
+      "c4f1"
+     ],
+     "heroSquare": "c4"
+    },
+    {
+     "type": "quiz",
+     "say": "A hanging piece is a piece that...",
+     "options": [
+      "Has no guard",
+      "Is in the corner"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "hanging pieces"
+   ]
+  },
+  {
+   "id": "p1-kqk",
+   "unit": "p1u3",
+   "title": "Queen Checkmate",
+   "emoji": "🔲",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "With a queen and king you can always checkmate. The queen builds a box around the king.",
+     "fen": "8/8/8/4k3/8/8/8/3QK3 w - - 0 1"
+    },
+    {
+     "type": "talk",
+     "say": "Make the box smaller and smaller. Then bring your king close to help.",
+     "fen": "8/8/8/4k3/8/8/8/3QK3 w - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Mate in one: the king helps the queen.",
+     "fen": "4k3/8/4K3/8/8/8/8/7Q w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "h1h8",
+      "h1a8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Mate in one at the edge!",
+     "fen": "7k/8/6K1/8/8/8/8/1Q6 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "b1b8"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Now checkmate the king! Use your queen and king together.",
+     "fen": "8/8/4k3/8/8/8/8/3QK3 w - - 0 1",
+     "goal": "mate",
+     "maxMoves": 20,
+     "hint": "Shrink the box, don't give stalemate!"
+    }
+   ],
+   "teaches": [
+    "KQK"
+   ]
+  },
+  {
+   "id": "p1-ladder",
+   "unit": "p1u3",
+   "title": "Rook Ladder Mate",
+   "emoji": "🧗",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Two rooks can push the king to the edge like climbing a ladder.",
+     "fen": "4k3/8/8/8/8/8/R7/1R2K3 w - - 0 1"
+    },
+    {
+     "type": "demo",
+     "say": "One rook checks, the other blocks the next row. Step by step!",
+     "fen": "8/8/8/4k3/8/8/R7/1R2K3 w - - 0 1",
+     "moves": [
+      "a2a5",
+      "e5d6",
+      "b1b6",
+      "d6c7",
+      "b6h6",
+      "c7d7",
+      "a5a7",
+      "d7e8",
+      "h6h8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Finish the ladder: checkmate!",
+     "fen": "4k3/R7/8/8/8/8/8/1R2K3 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "b1b8"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Climb the ladder and checkmate!",
+     "fen": "8/8/8/3k4/8/8/8/RR2K3 w - - 0 1",
+     "goal": "mate",
+     "maxMoves": 16
+    },
+    {
+     "type": "move",
+     "say": "Rook and king checkmate!",
+     "fen": "4k3/8/4K3/8/8/8/8/7R w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "h1h8"
+     ]
+    }
+   ],
+   "teaches": [
+    "ladder",
+    "KRK"
+   ]
+  },
+  {
+   "id": "p1-opposition",
+   "unit": "p1u3",
+   "title": "King and Pawn: Opposition",
+   "emoji": "🧍",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A king and a pawn against a king. Your king must walk in front of the pawn to help it become a queen.",
+     "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+     "marks": [
+      "e6"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "When two kings face each other with one square between them, that is the opposition. The king who must move has to step aside!",
+     "fen": "4k3/8/4K3/8/8/8/8/8 b - - 0 1",
+     "arrows": [
+      [
+       "e6",
+       "e8"
+      ]
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "The kings face each other with one square between. It is Black's turn. Who has the opposition?",
+     "options": [
+      "White",
+      "Black"
+     ],
+     "answer": 0,
+     "fen": "8/8/3k4/8/3K4/8/8/8 b - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Take the opposition! Put your king right in front of the black king, one square between.",
+     "fen": "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e3e4"
+     ],
+     "hint": "Walk your king forward, in front of your pawn."
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White! Make a queen. Keep your king in front of the pawn.",
+     "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 12,
+     "hint": "King first, pawn second."
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White too! Walk your king up first.",
+     "fen": "4k3/8/8/8/8/4K3/4P3/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 16,
+     "hint": "King in front, then push."
+    }
+   ],
+   "teaches": [
+    "opposition",
+    "KPK"
+   ]
+  },
+  {
+   "id": "p1-gm-mates",
+   "unit": "p1u3",
+   "title": "Grandmaster Mates",
+   "emoji": "🏆",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Now let's play some moves from famous chess legends!"
+    },
+    {
+     "type": "move",
+     "say": "Légal's trap! White can let the queen go. Which knight move?",
+     "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+     "goal": "gm",
+     "accept": [
+      "f3e5"
+     ],
+     "praise": "The knight jumps in! The black bishop can take the queen, but that is a trap.",
+     "gm": {
+      "id": "legal-1750",
+      "legend": "Kermur de Légal",
+      "year": 1750
+     }
+    },
+    {
+     "type": "move",
+     "say": "Kermur de Légal found a super move here. Can you find it?",
+     "fen": "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6",
+     "goal": "gm",
+     "accept": [
+      "c4f7"
+     ],
+     "praise": "Check! The bishop gives check, and the king has to move.",
+     "gm": {
+      "id": "legal-1750",
+      "legend": "Kermur de Légal",
+      "year": 1750
+     }
+    },
+    {
+     "type": "move",
+     "say": "Kermur de Légal found a super move here. Can you find it?",
+     "fen": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 1 7",
+     "goal": "gm",
+     "accept": [
+      "c3d5"
+     ],
+     "praise": "Checkmate with just little pieces! The queen was not needed at all.",
+     "gm": {
+      "id": "legal-1750",
+      "legend": "Kermur de Légal",
+      "year": 1750
+     }
+    },
+    {
+     "type": "move",
+     "say": "Réti found an amazing queen move. Can you see it?",
+     "fen": "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 9",
+     "goal": "gm",
+     "accept": [
+      "d3d8"
+     ],
+     "praise": "Whoa! Réti puts his queen right next to the king. The king must take it.",
+     "gm": {
+      "id": "reti-1910",
+      "legend": "Richard Réti",
+      "year": 1910
+     }
+    },
+    {
+     "type": "move",
+     "say": "Richard Réti found a super move here. Can you find it?",
+     "fen": "rnbk1b1r/pp3ppp/2p5/4q3/4n3/8/PPPB1PPP/2KR1BNR w - - 0 10",
+     "goal": "gm",
+     "accept": [
+      "d2g5"
+     ],
+     "praise": "Double check! The bishop and the rook both give check. The king must run.",
+     "gm": {
+      "id": "reti-1910",
+      "legend": "Richard Réti",
+      "year": 1910
+     }
+    },
+    {
+     "type": "move",
+     "say": "Richard Réti found a super move here. Can you find it?",
+     "fen": "rnb2b1r/ppk2ppp/2p5/4q1B1/4n3/8/PPP2PPP/2KR1BNR w - - 2 11",
+     "goal": "gm",
+     "accept": [
+      "g5d8"
+     ],
+     "praise": "Checkmate! The other bishop guards the escape squares.",
+     "gm": {
+      "id": "reti-1910",
+      "legend": "Richard Réti",
+      "year": 1910
+     }
+    },
+    {
+     "type": "move",
+     "say": "Morphy's Opera Game! Finish it with checkmate.",
+     "fen": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+     "goal": "gm",
+     "accept": [
+      "d1d8"
+     ],
+     "praise": "Checkmate! The bishop on g5 guards d8, so the king is trapped.",
+     "gm": {
+      "id": "opera-1858",
+      "legend": "Paul Morphy",
+      "year": 1858
+     }
+    }
+   ],
+   "teaches": [
+    "legends"
+   ]
+  },
+  {
+   "id": "p1u3-check",
+   "unit": "p1u3",
+   "title": "Mastery Party!",
+   "emoji": "🥳",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Checkmate!",
+     "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "d1d8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Checkmate with the queen!",
+     "fen": "k7/8/1K6/8/8/8/7Q/8 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "h2h8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Escape the check!",
+     "fen": "k7/8/8/4q3/8/8/3P1P2/4K3 w - - 0 1",
+     "goal": "escape",
+     "accept": [
+      "e1f1",
+      "e1d1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Take the free piece!",
+     "fen": "k6r/8/8/8/8/8/1B6/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "b2h8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What is this?",
+     "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",
+     "options": [
+      "Checkmate",
+      "Stalemate",
+      "Just check",
+      "Nothing yet"
+     ],
+     "icons": [
+      "👑",
+      "🤝",
+      "⚡",
+      "🙂"
+     ],
+     "answer": 1,
+     "computed": "state"
+    },
+    {
+     "type": "move",
+     "say": "Make a queen!",
+     "fen": "8/P7/8/4k3/8/8/8/6K1 w - - 0 1",
+     "goal": "promote",
+     "accept": [
+      "a7a8q"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Castle short!",
+     "fen": "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Capture en passant!",
+     "fen": "4k3/8/8/4Pp2/8/8/8/4K3 w - f6 0 2",
+     "goal": "ep",
+     "accept": [
+      "e5f6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Checkmate with the rook!",
+     "fen": "7k/8/6K1/8/8/8/8/R7 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "a1a8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Find the mate!",
+     "fen": "6k1/r4ppp/8/8/8/8/5PPP/1R4K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "b1b8"
+     ]
+    },
+    {
+     "type": "game",
+     "say": "Last one! Win a game against Sleepy Bot.",
+     "rung": 0,
+     "kidColor": 0
+    }
+   ],
+   "teaches": [],
+   "pass": 0.8
+  },
+  {
+   "id": "p1-m1-intro",
+   "unit": "p1u4",
+   "title": "Mate in 1 Pages",
+   "emoji": "📖",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Now we climb the checkmate ladder! Each page has 12 checkmate puzzles of one kind."
+    },
+    {
+     "type": "talk",
+     "say": "Get 11 of 12 right, in time, on two different days, and the page is mastered. Then the next page opens!"
+    },
+    {
+     "type": "move",
+     "say": "Let's warm up. Checkmate in one move!",
+     "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "a1a8"
+     ],
+     "hint": "Use the back row."
+    },
+    {
+     "type": "move",
+     "say": "Queen kiss! The queen mates right next to the king, guarded by her friend.",
+     "fen": "7k/4Q3/6K1/8/8/8/8/8 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "e7f8",
+      "e7e8",
+      "e7d8",
+      "e7h7",
+      "e7g7"
+     ],
+     "hint": "Put the queen next to the king, where your king guards her."
+    }
+   ],
+   "teaches": [
+    "mate pages"
+   ]
+  },
+  {
+   "id": "p1-m2-intro",
+   "unit": "p1u5",
+   "title": "Think First! Mate in 2",
+   "emoji": "🤔",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Mate in 2 means two moves. Grandmasters think before they touch a piece!"
+    },
+    {
+     "type": "talk",
+     "say": "On these pages the board is locked for a few seconds. Look for checks, captures and threats. Then show your whole plan."
+    },
+    {
+     "type": "talk",
+     "say": "First you show your move, then guess Black's reply. Then the bot shows if you were right!"
+    },
+    {
+     "type": "line",
+     "say": "Try it! Check on the back row, Black blocks with the rook, then take it: checkmate!",
+     "fen": "6k1/5ppp/3r4/8/8/8/8/R5K1 w - - 0 1",
+     "moves": [
+      "a1a8",
+      "d6d8",
+      "a8d8"
+     ],
+     "hint": "Rook to the back row first."
+    }
+   ],
+   "teaches": [
+    "think first"
+   ]
+  },
+  {
+   "id": "p1-m3-intro",
+   "unit": "p1u6",
+   "title": "Mate in 3",
+   "emoji": "🏔️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "The top of the ladder: mate in 3! Check, check, mate is a great plan."
+    },
+    {
+     "type": "talk",
+     "say": "Remember: look first, then move. Forcing moves first: checks, captures, threats."
+    }
+   ],
+   "teaches": [
+    "mate in 3"
+   ]
+  },
+  {
+   "id": "p2-centre",
+   "unit": "p2u1",
+   "title": "Grab the Centre",
+   "emoji": "🎯",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "The four middle squares are the centre. Pieces in the centre are strong!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "marks": [
+      "d4",
+      "e4",
+      "d5",
+      "e5"
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "A great first move: the king's pawn two squares. It grabs the centre and opens doors.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "moves": [
+      "e2e4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Play a strong first move! Push a centre pawn two squares.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e2e4",
+      "d2d4"
+     ],
+     "hint": "Try the e-pawn or the d-pawn."
+    },
+    {
+     "type": "move",
+     "say": "Black copied you. Now bring out a knight toward the centre!",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "g1f3",
+      "b1c3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Where are the strongest squares?",
+     "options": [
+      "The corners",
+      "The centre",
+      "The edges"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "centre"
+   ]
+  },
+  {
+   "id": "p2-develop",
+   "unit": "p2u1",
+   "title": "Wake Up Your Pieces",
+   "emoji": "⏰",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Bring out your knights and bishops early. Sleepy pieces can't help!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "marks": [
+      "b1",
+      "g1",
+      "c1",
+      "f1"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "Knights first, then bishops. Don't move the same piece twice.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    },
+    {
+     "type": "line",
+     "say": "Play the start of the Italian Game! Pawn, knight, bishop.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "moves": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Which piece should come out next? Wake up a sleepy one!",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "uci",
+     "accept": [
+      "b1c3",
+      "e1g1",
+      "d2d3",
+      "c2c3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Should you move the same piece again and again?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "development"
+   ]
+  },
+  {
+   "id": "p2-castle-early",
+   "unit": "p2u1",
+   "title": "Castle Early",
+   "emoji": "🏰",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Castle early to keep your king safe, and to bring your rook into the game.",
+     "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+    },
+    {
+     "type": "move",
+     "say": "Your king is still in the middle. Castle now!",
+     "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Clear the way and castle soon! Which bishop move gets ready?",
+     "fen": "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "goal": "uci",
+     "accept": [
+      "f1c4",
+      "f1b5",
+      "f1e2",
+      "f1d3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Why do we castle?",
+     "options": [
+      "To keep the king safe",
+      "To win a pawn"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "castling"
+   ]
+  },
+  {
+   "id": "p2-queen-early",
+   "unit": "p2u1",
+   "title": "Don't Rush the Queen",
+   "emoji": "🐢",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "If your queen comes out too early, enemy pieces chase her and win time.",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    },
+    {
+     "type": "demo",
+     "say": "Watch: the queen comes out, and Black's knight chases her away.",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "moves": [
+      "d1h5",
+      "b8c6",
+      "h5f3",
+      "g8f6"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "Scholar's Mate is a trick that attacks f7 with the queen and bishop. Let's learn to stop it!",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+     "arrows": [
+      [
+       "h5",
+       "f7"
+      ],
+      [
+       "c4",
+       "f7"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "You are Black. White wants Queen takes f7, checkmate! Stop it with your queen.",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+     "goal": "uci",
+     "accept": [
+      "d8e7",
+      "d8f6"
+     ],
+     "hint": "Guard f7 with your queen."
+    },
+    {
+     "type": "move",
+     "say": "Black again! The queen attacks your e5 pawn. Protect it!",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2",
+     "goal": "uci",
+     "accept": [
+      "b8c6",
+      "d7d6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Should the queen come out on move 2?",
+     "options": [
+      "Yes, always",
+      "Usually not"
+     ],
+     "answer": 1
+    }
+   ],
+   "teaches": [
+    "queen safety"
+   ]
+  },
+  {
+   "id": "p2-italian",
+   "unit": "p2u1",
+   "title": "The Italian Game",
+   "emoji": "🍕",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Our attacking opening is the Italian Game. The bishop aims at f7, the weak spot next to Black's king.",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+     "arrows": [
+      [
+       "c4",
+       "f7"
+      ]
+     ]
+    },
+    {
+     "type": "line",
+     "say": "Play the Italian Game from the start!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "moves": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "f8c5",
+      "c2c3",
+      "g8f6",
+      "d2d4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black played bishop to c5. Castle and get ready to attack!",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "uci",
+     "accept": [
+      "e1g1",
+      "c2c3",
+      "d2d3",
+      "b1c3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Here is a famous Italian-style trap. Let the queen go!",
+     "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+     "goal": "gm",
+     "accept": [
+      "f3e5"
+     ],
+     "praise": "The knight jumps in! The black bishop can take the queen, but that is a trap.",
+     "gm": {
+      "id": "legal-1750",
+      "legend": "Kermur de Légal",
+      "year": 1750
+     }
+    },
+    {
+     "type": "quiz",
+     "say": "In the Italian Game, the bishop goes to...",
+     "options": [
+      "c4",
+      "b5",
+      "e2"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "italian"
+   ]
+  },
+  {
+   "id": "p2-opera",
+   "unit": "p2u1",
+   "title": "The Opera Game",
+   "emoji": "🎭",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Morphy's Opera Game shows every opening rule: centre, fast pieces, castle, attack!"
+    },
+    {
+     "type": "move",
+     "say": "Morphy wants to open the lines to the king. Which piece does he give?",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "goal": "gm",
+     "accept": [
+      "c3b5"
+     ],
+     "praise": "Morphy gives up his knight to open lines to the king. Attack, attack!",
+     "gm": {
+      "id": "opera-1858",
+      "legend": "Paul Morphy",
+      "year": 1858
+     }
+    },
+    {
+     "type": "move",
+     "say": "Paul Morphy found a super move here. Can you find it?",
+     "fen": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
+     "goal": "gm",
+     "accept": [
+      "d1d7"
+     ],
+     "praise": "The rook takes the pinned knight. The black king's helpers are disappearing!",
+     "gm": {
+      "id": "opera-1858",
+      "legend": "Paul Morphy",
+      "year": 1858
+     }
+    },
+    {
+     "type": "move",
+     "say": "Paul Morphy found a super move here. Can you find it?",
+     "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+     "goal": "gm",
+     "accept": [
+      "b3b8"
+     ],
+     "praise": "Wow! Morphy gives away his queen so his rook can finish the job.",
+     "gm": {
+      "id": "opera-1858",
+      "legend": "Paul Morphy",
+      "year": 1858
+     }
+    },
+    {
+     "type": "move",
+     "say": "Paul Morphy found a super move here. Can you find it?",
+     "fen": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+     "goal": "gm",
+     "accept": [
+      "d1d8"
+     ],
+     "praise": "Checkmate! The bishop on g5 guards d8, so the king is trapped.",
+     "gm": {
+      "id": "opera-1858",
+      "legend": "Paul Morphy",
+      "year": 1858
+     }
+    },
+    {
+     "type": "quiz",
+     "say": "What did Morphy do well?",
+     "options": [
+      "Brought out pieces fast",
+      "Moved only pawns"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "legends"
+   ]
+  },
+  {
+   "id": "p2u1-check",
+   "unit": "p2u1",
+   "title": "Opening Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Play a strong first move!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e2e4",
+      "d2d4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Bring out a knight!",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "g1f3",
+      "b1c3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Castle!",
+     "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Stop Scholar's Mate!",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+     "goal": "uci",
+     "accept": [
+      "d8e7",
+      "d8f6",
+      "g7g6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Where are the strongest squares?",
+     "options": [
+      "The centre",
+      "The corners"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [],
+   "pass": 0.8
+  },
+  {
+   "id": "practice-playouts-1",
+   "unit": "practice",
+   "title": "Win This!",
+   "emoji": "🏁",
+   "kind": "practice",
+   "steps": [
+    {
+     "type": "playout",
+     "say": "Win this as White! Make a queen. King in front of the pawn!",
+     "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 12,
+     "hint": "King first, pawn second."
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White! Walk your king up and make a queen.",
+     "fen": "8/8/8/4k3/8/8/4PK2/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 20,
+     "hint": "Keep your king in front of the pawn."
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White! Walk your king up first.",
+     "fen": "4k3/8/8/8/8/4K3/4P3/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 16,
+     "hint": "King in front, then push."
+    },
+    {
+     "type": "playout",
+     "say": "Checkmate with the queen and king! Push the king to the edge.",
+     "fen": "8/8/8/3k4/8/8/7Q/4K3 w - - 0 1",
+     "goal": "mate",
+     "maxMoves": 20,
+     "hint": "Make a box around the king with your queen, then bring your king."
+    },
+    {
+     "type": "playout",
+     "say": "Checkmate with two rooks! Roll the king to the edge.",
+     "fen": "8/8/3k4/8/8/8/8/R3K2R w - - 0 1",
+     "goal": "mate",
+     "maxMoves": 16,
+     "hint": "Rooks take turns: one checks, one guards the row."
+    },
+    {
+     "type": "playout",
+     "say": "Checkmate with the rook and king! Use the box.",
+     "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1",
+     "goal": "mate",
+     "maxMoves": 30,
+     "hint": "Bring your king close, then check with the rook."
+    }
+   ],
+   "teaches": []
+  },
+  {
+   "id": "p2-scotch",
+   "unit": "p2u2",
+   "title": "The Scotch Game",
+   "emoji": "🏴",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "The Scotch Game is a fast fight for the middle. On move three, White pushes the d-pawn two squares!",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "arrows": [
+      [
+       "d2",
+       "d4"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Push your d-pawn two squares to hit the centre!",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "goal": "uci",
+     "accept": [
+      "d2d4"
+     ],
+     "hint": "The pawn in front of your queen."
+    },
+    {
+     "type": "move",
+     "say": "Black took your pawn. Take it back with your knight!",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4",
+     "goal": "uci",
+     "accept": [
+      "f3d4"
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "Look! Your knight sits right in the middle now. Black brings a bishop to poke it.",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4",
+     "moves": [
+      "f3d4",
+      "f8c5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Your knight is attacked. Keep it safe!",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b5/3NP3/8/PPP2PPP/RNBQKB1R w KQkq - 1 5",
+     "goal": "uci",
+     "accept": [
+      "d4b3",
+      "c1e3",
+      "d4c6",
+      "d4f3"
+     ],
+     "hint": "Guard it, or move it away."
+    },
+    {
+     "type": "quiz",
+     "say": "In the Scotch Game, which pawn does White push on move three?",
+     "options": [
+      "The d-pawn",
+      "The h-pawn",
+      "The a-pawn"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "scotch",
+    "centre",
+    "development",
+    "opening"
+   ]
+  },
+  {
+   "id": "p2-gambit",
+   "unit": "p2u2",
+   "title": "Gambits: Give a Pawn",
+   "emoji": "🎁",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A gambit gives away a pawn to get your pieces out fast. It's a trade: one pawn for speed!",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2",
+     "marks": [
+      "f4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "This is the King's Gambit. Black took your pawn. Bring out your king's knight to stop a queen check!",
+     "fen": "rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3",
+     "goal": "uci",
+     "accept": [
+      "g1f3"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "The Evans Gambit starts from the Italian Game. White offers the b-pawn to chase the bishop.",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "arrows": [
+      [
+       "b2",
+       "b4"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Offer the pawn! Push your b-pawn two squares.",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "uci",
+     "accept": [
+      "b2b4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black grabbed it. Now push your c-pawn one square to chase the bishop and build a big centre!",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/4p3/1bB1P3/5N2/P1PP1PPP/RNBQK2R w KQkq - 0 5",
+     "goal": "uci",
+     "accept": [
+      "c2c3"
+     ]
+    },
+    {
+     "type": "demo",
+     "say": "See how it goes: the bishop runs, and White's d-pawn joins the middle.",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/4p3/1bB1P3/5N2/P1PP1PPP/RNBQK2R w KQkq - 0 5",
+     "moves": [
+      "c2c3",
+      "b4a5",
+      "d2d4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What do you get for a gambit pawn?",
+     "options": [
+      "Fast pieces and an attack",
+      "Nothing at all",
+      "An extra queen"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "gambit",
+    "development",
+    "king attack",
+    "opening"
+   ]
+  },
+  {
+   "id": "p2-caro",
+   "unit": "p2u2",
+   "title": "Caro-Kann for Black",
+   "emoji": "🛡️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "When White plays e4, Black can push the c-pawn one square. It gets ready to help the d-pawn fight for the centre!",
+     "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "marks": [
+      "c6",
+      "d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "You are Black. White played e4. Push your c-pawn one square!",
+     "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "c7c6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "White grabbed the centre with d4. Now push your d-pawn two squares!",
+     "fen": "rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "d7d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "White pushed past. Bring your light bishop out before your pawns lock it in!",
+     "fen": "rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+     "goal": "uci",
+     "accept": [
+      "c8f5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "White's knight jumped to the middle. Chase it with your bishop!",
+     "fen": "rnbqkbnr/pp2pppp/2p5/8/3PN3/8/PPP2PPP/R1BQKBNR b KQkq - 0 4",
+     "goal": "uci",
+     "accept": [
+      "c8f5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In the Caro-Kann, which pawn helps the d-pawn?",
+     "options": [
+      "The c-pawn",
+      "The h-pawn",
+      "The g-pawn"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "caro-kann",
+    "centre",
+    "development",
+    "opening"
+   ]
+  },
+  {
+   "id": "p2-qgambit",
+   "unit": "p2u2",
+   "title": "Queen's Gambit & London",
+   "emoji": "👸",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Some games start with the queen's pawn. In the Queen's Gambit, White pushes d4 and then c4 to attack the centre.",
+     "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "arrows": [
+      [
+       "c4",
+       "d5"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black pushed d5. Offer your c-pawn: push it two squares!",
+     "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "c2c4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Now you are Black. Guard your d-pawn with a pawn!",
+     "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "e7e6",
+      "c7c6"
+     ]
+    },
+    {
+     "type": "talk",
+     "say": "The London is a calm, strong plan. The dark bishop comes out early, then the pawns make a triangle.",
+     "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R w KQkq - 0 4",
+     "marks": [
+      "f4",
+      "e3",
+      "d4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Bring your dark bishop out to f4!",
+     "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3",
+     "goal": "uci",
+     "accept": [
+      "c1f4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Build the pawn triangle. Push your e-pawn one square!",
+     "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R w KQkq - 0 4",
+     "goal": "uci",
+     "accept": [
+      "e2e3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In the Queen's Gambit, which pawn does White offer?",
+     "options": [
+      "The c-pawn",
+      "The f-pawn",
+      "The h-pawn"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "queen's gambit",
+    "london",
+    "centre",
+    "opening"
+   ]
+  },
+  {
+   "id": "p2u2-check",
+   "unit": "p2u2",
+   "title": "Opening Adventures Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Scotch time! Push the d-pawn two squares.",
+     "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "goal": "uci",
+     "accept": [
+      "d2d4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Evans time! Offer your b-pawn.",
+     "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "uci",
+     "accept": [
+      "b2b4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "You are Black. Answer e4 the Caro-Kann way!",
+     "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "c7c6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "London time! Bring the dark bishop to f4.",
+     "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3",
+     "goal": "uci",
+     "accept": [
+      "c1f4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Queen's Gambit! Push the c-pawn two squares.",
+     "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "goal": "uci",
+     "accept": [
+      "c2c4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Why do players play a gambit?",
+     "options": [
+      "To get pieces out fast",
+      "To lose on purpose",
+      "To end the game"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "opening"
+   ],
+   "pass": 0.8
+  },
+  {
+   "id": "p3-fork",
+   "unit": "p3u1",
+   "title": "Forks",
+   "emoji": "🍴",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A fork is one piece attacking two things at once. The other side can only save one!",
+     "fen": "r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1",
+     "marks": [
+      "a8",
+      "e8"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Find the knight fork! Check the king and hit the rook together.",
+     "fen": "r3k3/8/8/3N4/8/8/6PP/4K3 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "d5c7"
+     ],
+     "hint": "Knights jump in an L."
+    },
+    {
+     "type": "move",
+     "say": "Pawns can fork too! Push your pawn to hit both black pieces.",
+     "fen": "6k1/8/8/3n1r2/8/4P3/6PP/R6K w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e3e4"
+     ],
+     "hint": "The pawn attacks the two squares in front of it, on the diagonals."
+    },
+    {
+     "type": "move",
+     "say": "The queen loves forks! Check the king and attack the rook at the same time.",
+     "fen": "r5k1/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "d1d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "A royal fork! Jump with check and attack the queen.",
+     "fen": "2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "d5e7"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "A fork attacks how many things?",
+     "options": [
+      "Two or more",
+      "Only one",
+      "None"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "fork",
+    "tactics"
+   ]
+  },
+  {
+   "id": "p3-pin",
+   "unit": "p3u1",
+   "title": "Pins",
+   "emoji": "📌",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A pin is when a piece can't move, because something bigger is hiding behind it.",
+     "fen": "4k3/8/2n5/1B6/8/8/8/4K3 w - - 0 1",
+     "arrows": [
+      [
+       "b5",
+       "e8"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Pin the queen to the king with your bishop! Your pawn guards the bishop.",
+     "fen": "6k1/6pp/8/3q4/8/1P6/4BPPP/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e2c4"
+     ],
+     "hint": "Line up the queen and the king on one diagonal."
+    },
+    {
+     "type": "move",
+     "say": "The knight is pinned, so it can't run. Attack it with your pawn!",
+     "fen": "4k3/8/2n5/1B6/3P4/8/8/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Pin with the rook! Line it up with the queen and the king. Your king guards the rook.",
+     "fen": "4k3/8/8/8/4q3/8/5KPP/R7 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "a1e1"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Why can't a pinned piece move?",
+     "options": [
+      "Something bigger is behind it",
+      "It is sleeping",
+      "It is too slow"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "pin",
+    "tactics"
+   ]
+  },
+  {
+   "id": "p3-skewer",
+   "unit": "p3u1",
+   "title": "Skewers",
+   "emoji": "🍢",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A skewer is a pin turned around. The big piece is in front. When it moves away, you take the piece behind!",
+     "fen": "7r/8/8/4k3/8/8/8/B3K3 b - - 0 1",
+     "marks": [
+      "e5",
+      "h8"
+     ],
+     "arrows": [
+      [
+       "a1",
+       "h8"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Check the king with your bishop, and win the rook behind it!",
+     "fen": "6r1/8/8/3k4/8/8/6P1/3B3K w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "d1b3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Skewer with the rook! Check the king, so the queen behind it is lost.",
+     "fen": "3q4/8/8/8/3k4/8/8/K6R w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "h1d1"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In a skewer, which piece is in front?",
+     "options": [
+      "The bigger piece",
+      "The smaller piece",
+      "No piece"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "skewer",
+    "tactics"
+   ]
+  },
+  {
+   "id": "p3-discover",
+   "unit": "p3u1",
+   "title": "Surprise Attacks",
+   "emoji": "🎁",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "When one piece moves out of the way, the piece behind it attacks. That's a surprise attack!",
+     "fen": "4k3/8/8/8/4N3/8/8/4R2K w - - 0 1",
+     "arrows": [
+      [
+       "e1",
+       "e8"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Move your knight out of the rook's way, and grab the queen with check!",
+     "fen": "4k3/8/8/2q5/4N3/8/8/4R2K w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "e4c5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Double check! Move the knight so it checks too. Both pieces check at once, and it's checkmate!",
+     "fen": "3qkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "e4f6",
+      "e4d6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In a surprise attack, who attacks?",
+     "options": [
+      "The piece behind",
+      "Nobody",
+      "Only the king"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "discovered attack",
+    "double check",
+    "tactics"
+   ]
+  },
+  {
+   "id": "p3u1-check",
+   "unit": "p3u1",
+   "title": "Tactic Tricks Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Find the fork!",
+     "fen": "r3k3/8/8/1N6/8/8/6PP/4K3 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "b5c7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Pin and win the queen!",
+     "fen": "7k/7p/5q2/8/8/2P5/5BPP/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "f2d4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Skewer the king and win the queen!",
+     "fen": "q7/8/8/8/k7/8/7K/7R w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "h1a1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Surprise! Move the knight with check, and hit the queen.",
+     "fen": "4k3/8/8/1q6/8/8/4N3/4R2K w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "e2d4",
+      "e2c3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Royal fork! Jump with check and hit the queen.",
+     "fen": "2q1k3/8/8/1N6/8/8/5PP1/4K3 w - - 0 1",
+     "goal": "check",
+     "accept": [
+      "b5d6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "A pin, a fork and a skewer are all…",
+     "options": [
+      "Tactics",
+      "Openings",
+      "Clocks"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "tactics"
+   ],
+   "pass": 0.8
+  },
+  {
+   "id": "p3-attack",
+   "unit": "p3u2",
+   "title": "Attack the King",
+   "emoji": "⚔️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "When the enemy king has few defenders, bring more pieces to attack! Count your attackers and his defenders.",
+     "fen": "5rk1/5pp1/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1",
+     "arrows": [
+      [
+       "d3",
+       "h7"
+      ],
+      [
+       "g5",
+       "h7"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Team up! The queen and knight together give checkmate.",
+     "fen": "5rk1/5pp1/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "d3h7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The bishop helps the queen. Find checkmate!",
+     "fen": "5rk1/5pp1/8/7Q/8/3B4/5PPP/6K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "h5h7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The rook is ready on the open file. Checkmate on the back row!",
+     "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "d1d8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Before you attack the king, what do you count?",
+     "options": [
+      "Attackers and defenders",
+      "Shoes",
+      "Clouds"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "king attack",
+    "checkmate",
+    "sacrifice",
+    "attack"
+   ]
+  },
+  {
+   "id": "p3-open-file",
+   "unit": "p3u2",
+   "title": "Rooks Love Open Files",
+   "emoji": "🛣️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A file with no pawns is an open file. Rooks love open files, because they can zoom all the way up!",
+     "fen": "r5k1/ppp2ppp/4p3/8/8/4P3/PPP2PPP/5RK1 w - - 0 1",
+     "arrows": [
+      [
+       "d1",
+       "d8"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Put your rook on the open file!",
+     "fen": "r5k1/ppp2ppp/4p3/8/8/4P3/PPP2PPP/5RK1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "f1d1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Zoom to the 7th row! Up there, the rook can eat pawns.",
+     "fen": "6k1/ppp2ppp/4p3/8/8/4P3/PPP2PPP/3R2K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d1d7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Now gobble a pawn on the 7th row!",
+     "fen": "6k1/pppR1pp1/4p2p/8/8/4P3/PPP2PPP/6K1 w - - 0 1",
+     "goal": "capture",
+     "accept": [
+      "d7c7"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Where do rooks love to be?",
+     "options": [
+      "On open files",
+      "Behind closed doors",
+      "In the corner forever"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "open file",
+    "rook on the 7th",
+    "rook"
+   ]
+  },
+  {
+   "id": "p3-passed",
+   "unit": "p3u2",
+   "title": "Passed Pawns",
+   "emoji": "🏃",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "A passed pawn has no enemy pawns in front of it, or next to it. Only pieces can stop it. Push it!",
+     "fen": "4k3/pp4pp/8/8/3P4/8/PP4PP/4K3 w - - 0 1",
+     "marks": [
+      "d4"
+     ],
+     "arrows": [
+      [
+       "d4",
+       "d8"
+      ]
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Which white pawn is passed?",
+     "options": [
+      "The d-pawn",
+      "The a-pawn",
+      "The h-pawn"
+     ],
+     "answer": 0,
+     "fen": "4k3/pp4pp/8/8/3P4/8/PP4PP/4K3 w - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Push your passed pawn!",
+     "fen": "7k/pp4pp/8/8/3P4/8/PP4PP/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Rooks belong behind passed pawns. Put your rook behind it!",
+     "fen": "6k1/pp4pp/8/3P4/8/8/PP4PP/R5K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "a1d1"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Run, pawn, run! Push your passed pawn and make a queen.",
+     "fen": "8/5kpp/8/P7/8/8/6PP/6K1 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 10,
+     "hint": "The black king is too far away. Push!"
+    }
+   ],
+   "teaches": [
+    "passed pawn",
+    "promotion",
+    "plans",
+    "pawn"
+   ]
+  },
+  {
+   "id": "p3-defend",
+   "unit": "p3u2",
+   "title": "Defend Like a Hero",
+   "emoji": "🦸",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Before every move, ask: what does my opponent want? If something is attacked, save it!"
+    },
+    {
+     "type": "move",
+     "say": "The pawn attacks your rook. Move the rook to a safe square!",
+     "fen": "6k1/8/8/4p3/3R4/8/8/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d6",
+      "d4d7",
+      "d4d8",
+      "d4d3",
+      "d4c4",
+      "d4d5",
+      "d4a4",
+      "d4d2",
+      "d4h4",
+      "d4b4",
+      "d4d1",
+      "d4g4",
+      "d4e4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The knight attacks your queen. The best defence is to capture it!",
+     "fen": "1r2k3/8/8/8/3Q4/5n2/6P1/7K w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g2f3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Black wants rook to a1, checkmate! Push a pawn to make an escape square for your king.",
+     "fen": "r5k1/5ppp/8/8/3N4/8/5PPP/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g2g3",
+      "h2h4",
+      "h2h3",
+      "f2f3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What should you ask before every move?",
+     "options": [
+      "What does my opponent want?",
+      "What's for lunch?",
+      "Where is my sock?"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "defence",
+    "threat",
+    "hanging pieces"
+   ]
+  },
+  {
+   "id": "p3u2-check",
+   "unit": "p3u2",
+   "title": "Attack & Plans Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Checkmate with the queen and knight!",
+     "fen": "5rk1/5pp1/8/6N1/8/3Q4/5PPP/6K1 w - - 0 1",
+     "goal": "mate",
+     "accept": [
+      "d3h7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Put your rook on the open file!",
+     "fen": "r5k1/ppp2ppp/4p3/8/8/4P3/PPP2PPP/5RK1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "f1d1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Push your passed pawn!",
+     "fen": "7k/pp4pp/8/8/3P4/8/PP4PP/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The knight attacks your queen. Capture it!",
+     "fen": "1r2k3/8/8/8/3Q4/5n2/6P1/7K w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g2f3"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "A passed pawn has no enemy pawns…",
+     "options": [
+      "In front of it or next to it",
+      "Anywhere on the board",
+      "On the moon"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "plans"
+   ],
+   "pass": 0.8
+  },
+  {
+   "id": "p4-square",
+   "unit": "p4u1",
+   "title": "The Square Rule",
+   "emoji": "⬛",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Can the king catch the pawn? Draw a box from the pawn up to the last row. If the king can step into the box, he catches it!",
+     "fen": "8/8/8/5k2/1P6/8/8/7K b - - 0 1",
+     "marks": [
+      "b4",
+      "f4",
+      "f8",
+      "b8"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Black to move. Can the black king step into the box and catch the pawn?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0,
+     "fen": "8/8/8/5k2/1P6/8/8/7K b - - 0 1"
+    },
+    {
+     "type": "quiz",
+     "say": "Black to move. Can this king catch the pawn?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1,
+     "fen": "8/8/8/7k/1P6/8/8/K7 b - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "You are Black. Step into the box to catch the pawn!",
+     "fen": "8/8/8/5k2/1P6/8/8/7K b - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "f5e4",
+      "f5e6",
+      "f5e5",
+      "f5f4",
+      "f5f6"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Now you are the pawn! The king is outside the box. Run and make a queen.",
+     "fen": "8/8/8/1P6/8/7k/8/K7 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 6,
+     "hint": "Just push the pawn every move."
+    }
+   ],
+   "teaches": [
+    "square rule",
+    "pawn race",
+    "KPK",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4-keysq",
+   "unit": "p4u1",
+   "title": "Key Squares",
+   "emoji": "🔑",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Key squares are two rows in front of the pawn. If your king stands on one, the pawn will become a queen!",
+     "fen": "7k/8/8/8/4P3/8/8/4K3 w - - 0 1",
+     "marks": [
+      "d6",
+      "e6",
+      "f6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Walk your king up to a key square in front of your pawn!",
+     "fen": "8/4k3/8/8/3K4/4P3/8/8 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d5",
+      "d4e5"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White! King first, then the pawn.",
+     "fen": "8/8/3k4/8/3K4/8/3P4/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 16,
+     "hint": "Get your king in front of the pawn."
+    },
+    {
+     "type": "quiz",
+     "say": "Where are the key squares?",
+     "options": [
+      "Two rows in front of the pawn",
+      "In the corners",
+      "Behind the pawn"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "key squares",
+    "opposition",
+    "KPK",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4-active-king",
+   "unit": "p4u1",
+   "title": "Active King",
+   "emoji": "👑",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "In the endgame the king is a fighter! Bring him to the middle so he can help.",
+     "fen": "8/5kpp/8/8/8/8/5PPP/6K1 w - - 0 1",
+     "arrows": [
+      [
+       "g1",
+       "e3"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "March your king toward the middle!",
+     "fen": "8/5kpp/8/8/8/8/5PPP/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g1f1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Your king can eat a pawn. Go and get it!",
+     "fen": "8/6k1/8/3p4/4K3/8/6P1/8 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e4d5"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Win this as White! Your king eats the black pawn, then helps make a queen.",
+     "fen": "8/8/8/k2p4/4K3/8/6P1/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 20,
+     "hint": "Push your g-pawn when the black king is busy."
+    }
+   ],
+   "teaches": [
+    "active king",
+    "king",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4u1-check",
+   "unit": "p4u1",
+   "title": "Pawn Endings Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "quiz",
+     "say": "Black to move. Can the black king catch the pawn?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0,
+     "fen": "8/8/8/5k2/1P6/8/8/7K b - - 0 1"
+    },
+    {
+     "type": "move",
+     "say": "Walk your king to a key square!",
+     "fen": "8/4k3/8/8/3K4/4P3/8/8 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4d5",
+      "d4e5"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Eat the pawn with your king!",
+     "fen": "8/6k1/8/3p4/4K3/8/6P1/8 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e4d5"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In the endgame, the king should be…",
+     "options": [
+      "Active, in the middle",
+      "Hiding in the corner",
+      "Asleep"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "endgame"
+   ],
+   "pass": 0.8
+  },
+  {
+   "id": "p4-lucena",
+   "unit": "p4u2",
+   "title": "Lucena: Build a Bridge",
+   "emoji": "🌉",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the Lucena. Your king hides in front of your pawn, but rook checks keep him stuck. Build a bridge with your rook!",
+     "fen": "4K3/4P1k1/8/8/8/8/3r4/5R2 w - - 0 1",
+     "marks": [
+      "e8",
+      "e7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "First, check the black king to push him away!",
+     "fen": "4K3/4P1k1/8/8/8/8/3r4/5R2 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "f1g1",
+      "f1f7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Now build the bridge: put your rook on the 4th row!",
+     "fen": "4K3/4P2k/8/8/8/8/3r4/6R1 w - - 2 2",
+     "goal": "uci",
+     "accept": [
+      "g1g4"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "Walk your king out, and block the checks with your rook bridge. Make a queen!",
+     "fen": "4K3/4P2k/8/8/6R1/8/8/3r4 w - - 4 3",
+     "goal": "promote",
+     "maxMoves": 14,
+     "hint": "King out, then rook to the middle to block."
+    }
+   ],
+   "teaches": [
+    "lucena",
+    "rook endgame",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4-philidor",
+   "unit": "p4u2",
+   "title": "Philidor: Hold the Draw",
+   "emoji": "🧱",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "This is the Philidor. You are Black, with less. Keep your rook on the 6th row, so the white king can't come closer.",
+     "fen": "1r2k3/R7/8/4K3/4P3/8/8/8 b - - 0 1",
+     "arrows": [
+      [
+       "b8",
+       "b6"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "You are Black. Put your rook on the 6th row!",
+     "fen": "1r2k3/R7/8/4K3/4P3/8/8/8 b - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b8b6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The pawn came up to the 6th row. Now drop your rook down, so it can check from behind!",
+     "fen": "4k3/R7/1r2P3/4K3/8/8/8/8 b - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b6b1",
+      "b6b2"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In the Philidor, where does your rook wait first?",
+     "options": [
+      "On the 6th row",
+      "Next to my king",
+      "In a corner"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "philidor",
+    "rook endgame",
+    "defence",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4-minor",
+   "unit": "p4u2",
+   "title": "Bishop & Knight Endings",
+   "emoji": "🐴",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Bishops love long diagonals. Knights love jumping close. In the endgame, both can stop a pawn!",
+     "fen": "4k3/8/7B/8/8/p7/8/7K w - - 0 1",
+     "arrows": [
+      [
+       "g7",
+       "a1"
+      ]
+     ]
+    },
+    {
+     "type": "move",
+     "say": "The black pawn wants to be a queen. Put your bishop on the long diagonal to guard a1!",
+     "fen": "4k3/8/7B/8/8/p7/8/7K w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "h6g7"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Knight fork in the endgame! Check the king and win the rook.",
+     "fen": "r3k3/8/8/1N6/8/8/8/6K1 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b5c7"
+     ]
+    },
+    {
+     "type": "playout",
+     "say": "You have an extra bishop. Make a queen!",
+     "fen": "8/8/3k4/8/3PK3/3B4/8/8 w - - 0 1",
+     "goal": "promote",
+     "maxMoves": 20,
+     "hint": "King in front of the pawn, bishop helps."
+    }
+   ],
+   "teaches": [
+    "minor pieces",
+    "bishop",
+    "knight",
+    "endgame"
+   ]
+  },
+  {
+   "id": "p4u2-check",
+   "unit": "p4u2",
+   "title": "Endings Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "move",
+     "say": "Lucena! Build the bridge on the 4th row.",
+     "fen": "4K3/4P2k/8/8/8/8/3r4/6R1 w - - 2 2",
+     "goal": "uci",
+     "accept": [
+      "g1g4"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Philidor! You are Black. Rook to the 6th row.",
+     "fen": "1r2k3/R7/8/4K3/4P3/8/8/8 b - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b8b6"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Philidor! The pawn came up. Drop your rook down to check from behind.",
+     "fen": "4k3/R7/1r2P3/4K3/8/8/8/8 b - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b6b2",
+      "b6b1"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Stop the pawn! Bishop to the long diagonal.",
+     "fen": "4k3/8/7B/8/8/p7/8/7K w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "h6g7"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In the Lucena, what do you build with the rook?",
+     "options": [
+      "A bridge",
+      "A castle",
+      "A tower of pawns"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "endgame"
+   ],
+   "pass": 0.8
+  },
+  {
+   "id": "p5-notation",
+   "unit": "p5u1",
+   "title": "Chess Notation",
+   "emoji": "✍️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Every square has a name: a letter and a number. The letter is the column, and the number is the row.",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "marks": [
+      "e4"
+     ]
+    },
+    {
+     "type": "tap",
+     "say": "The pawn on e2 wants to go to e4. Tap the square e4!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "hero": "e2",
+     "answer": [
+      "e4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "In chess writing, N means which piece?",
+     "options": [
+      "The knight",
+      "The king",
+      "Nothing"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "move",
+     "say": "Play the move Nf3: a knight goes to f3!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g1f3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Play the move e4: a pawn goes to e4!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "e2e4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What does the x in Bxe5 mean?",
+     "options": [
+      "The bishop captures on e5",
+      "The bishop is tired",
+      "It is checkmate"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "What does O-O mean?",
+     "options": [
+      "Castle on the king's side",
+      "Two zeros",
+      "A draw"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "move",
+     "say": "Play Qxf7#! The # sign means checkmate.",
+     "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+     "goal": "mate",
+     "accept": [
+      "h5f7"
+     ]
+    }
+   ],
+   "teaches": [
+    "notation"
+   ]
+  },
+  {
+   "id": "p5-clock",
+   "unit": "p5u1",
+   "title": "Using a Clock",
+   "emoji": "⏱️",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "In a tournament, each player has a clock. Make your move, then press your clock with the same hand."
+    },
+    {
+     "type": "quiz",
+     "say": "When do you press the clock?",
+     "options": [
+      "Right after I move",
+      "Before I move",
+      "Never"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "Which hand presses the clock?",
+     "options": [
+      "The hand that moved the piece",
+      "Both hands at once",
+      "My foot"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "talk",
+     "say": "Don't rush! Use your time to check what your opponent wants."
+    },
+    {
+     "type": "move",
+     "say": "Your queen is attacked! Save her before you press the clock.",
+     "fen": "4k3/8/4n3/8/3Q4/8/8/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "d4a7",
+      "d4f6",
+      "d4b4",
+      "d4d2",
+      "d4d6",
+      "d4a1",
+      "d4c4",
+      "d4f2",
+      "d4e4",
+      "d4b2",
+      "d4c3",
+      "d4h8",
+      "d4a4",
+      "d4b6",
+      "d4e3",
+      "d4g1",
+      "d4e5",
+      "d4d1",
+      "d4d3",
+      "d4d5",
+      "d4g4",
+      "d4h4"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "What can happen if your time runs out?",
+     "options": [
+      "I can lose the game",
+      "I get a prize",
+      "Nothing at all"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "clock",
+    "tournament"
+   ]
+  },
+  {
+   "id": "p5-manners",
+   "unit": "p5u1",
+   "title": "Good Sportsmanship",
+   "emoji": "🤝",
+   "kind": "lesson",
+   "steps": [
+    {
+     "type": "talk",
+     "say": "Shake hands before and after the game. Say good game, whether you win or lose!"
+    },
+    {
+     "type": "quiz",
+     "say": "Your friend just won. What do you say?",
+     "options": [
+      "Good game!",
+      "Nothing",
+      "That's not fair!"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "talk",
+     "say": "The touch-move rule: if you touch a piece, you must move it. So think first, then touch!"
+    },
+    {
+     "type": "quiz",
+     "say": "You touched your knight. What now?",
+     "options": [
+      "Move the knight",
+      "Move a different piece",
+      "Hide it"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "move",
+     "say": "You touched your knight! Find its best move: check the king and attack the queen.",
+     "fen": "2q1k3/8/8/1N6/8/8/5PP1/4K3 w - - 0 1",
+     "goal": "uci",
+     "accept": [
+      "b5d6"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "Is it OK to talk to your opponent during the game?",
+     "options": [
+      "No, play quietly",
+      "Yes, shout a lot",
+      "Sing a song"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "sportsmanship",
+    "touch-move",
+    "tournament"
+   ]
+  },
+  {
+   "id": "p5u1-check",
+   "unit": "p5u1",
+   "title": "Tournament Test",
+   "emoji": "🎉",
+   "kind": "mastery",
+   "steps": [
+    {
+     "type": "quiz",
+     "say": "When do you press the clock?",
+     "options": [
+      "Right after I move",
+      "Before I move",
+      "Never"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "quiz",
+     "say": "You touched your bishop. What now?",
+     "options": [
+      "Move the bishop",
+      "Move the queen",
+      "Say sorry and pick another piece"
+     ],
+     "answer": 0
+    },
+    {
+     "type": "move",
+     "say": "Play the move Nf3!",
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "goal": "uci",
+     "accept": [
+      "g1f3"
+     ]
+    },
+    {
+     "type": "move",
+     "say": "Play O-O: castle on the king's side!",
+     "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "goal": "castle",
+     "accept": [
+      "e1g1"
+     ]
+    },
+    {
+     "type": "quiz",
+     "say": "After the game, you…",
+     "options": [
+      "Shake hands and say good game",
+      "Run away",
+      "Hide the pieces"
+     ],
+     "answer": 0
+    }
+   ],
+   "teaches": [
+    "tournament"
+   ],
+   "pass": 0.8
+  }
+ ]
+}

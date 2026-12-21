@@ -1,0 +1,34 @@
+{
+ "note": "Accepted moves the engine found clearly worse than the master move (depth 14, >60 cp). Written by validate_content.py; the app drops them.",
+ "reject": {
+  "GM032": {
+   "31": [
+    "Rad1",
+    "Rae1"
+   ]
+  },
+  "GM127": {
+   "65": [
+    "Be7"
+   ]
+  },
+  "GM128": {
+   "85": [
+    "Rg6"
+   ]
+  },
+  "GM130": {
+   "134": [
+    "f1=N+"
+   ]
+  },
+  "GM151": {
+   "11": [
+    "Bd3"
+   ],
+   "43": [
+    "Rxd5"
+   ]
+  }
+ }
+}

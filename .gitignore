@@ -1,0 +1,6 @@
+# Signing keys, machine-local SDK paths, and secrets stay out of git.
+*.keystore
+*.jks
+local.properties
+.env
+PUBLISH_NOTES.md

@@ -1,0 +1,346 @@
+{
+ "version": 1,
+ "games": [
+  {
+   "id": "opera-1858",
+   "title": "The Opera Game",
+   "legend": "Paul Morphy",
+   "white": "Paul Morphy",
+   "black": "Duke Karl / Count Isouard",
+   "year": 1858,
+   "event": "Paris Opera",
+   "phase": 1,
+   "themes": [
+    "development",
+    "attack",
+    "checkmate"
+   ],
+   "kidColor": 0,
+   "intro": "Paul Morphy played this game at the opera in Paris in 1858. Watch how fast his pieces jump into the game!",
+   "outro": "Morphy brought out his pieces fast and castled. That is how you attack!",
+   "stops": [
+    {
+     "ply": 18,
+     "san": "10.Nxb5",
+     "accept": [
+      "c3b5"
+     ],
+     "say": "Morphy gives up his knight to open lines to the king. Attack, attack!"
+    },
+    {
+     "ply": 24,
+     "san": "13.Rxd7",
+     "accept": [
+      "d1d7"
+     ],
+     "say": "The rook takes the pinned knight. The black king's helpers are disappearing!"
+    },
+    {
+     "ply": 30,
+     "san": "16.Qb8+",
+     "accept": [
+      "b3b8"
+     ],
+     "say": "Wow! Morphy gives away his queen so his rook can finish the job."
+    },
+    {
+     "ply": 32,
+     "san": "17.Rd8#",
+     "accept": [
+      "d1d8"
+     ],
+     "say": "Checkmate! The bishop on g5 guards d8, so the king is trapped."
+    }
+   ]
+  },
+  {
+   "id": "legal-1750",
+   "title": "Légal's Mate",
+   "legend": "Kermur de Légal",
+   "white": "Kermur de Legall",
+   "black": "Saint Brie",
+   "year": 1750,
+   "event": "Paris (Legal's Mate)",
+   "phase": 1,
+   "themes": [
+    "trap",
+    "checkmate",
+    "opening"
+   ],
+   "kidColor": 0,
+   "intro": "This trap is more than 250 years old. Black is greedy and grabs the queen. Let's see what happens!",
+   "outro": "Grabbing the queen was a mistake. Always ask: why did my opponent let me take it?",
+   "stops": [
+    {
+     "ply": 8,
+     "san": "5.Nxe5",
+     "accept": [
+      "f3e5"
+     ],
+     "say": "The knight jumps in! The black bishop can take the queen, but that is a trap."
+    },
+    {
+     "ply": 10,
+     "san": "6.Bxf7+",
+     "accept": [
+      "c4f7"
+     ],
+     "say": "Check! The bishop gives check, and the king has to move."
+    },
+    {
+     "ply": 12,
+     "san": "7.Nd5#",
+     "accept": [
+      "c3d5"
+     ],
+     "say": "Checkmate with just little pieces! The queen was not needed at all."
+    }
+   ]
+  },
+  {
+   "id": "reti-1910",
+   "title": "The Queen Sacrifice Surprise",
+   "legend": "Richard Réti",
+   "white": "Richard Reti",
+   "black": "Savielly Tartakower",
+   "year": 1910,
+   "event": "Vienna",
+   "phase": 1,
+   "themes": [
+    "sacrifice",
+    "double check",
+    "checkmate"
+   ],
+   "kidColor": 0,
+   "intro": "Réti castled long and lined up his rook on the king. Get ready for a big surprise!",
+   "outro": "Sometimes giving away your biggest piece wins the game, if it leads to checkmate.",
+   "stops": [
+    {
+     "ply": 16,
+     "san": "9.Qd8+",
+     "accept": [
+      "d3d8"
+     ],
+     "say": "Whoa! Réti puts his queen right next to the king. The king must take it."
+    },
+    {
+     "ply": 18,
+     "san": "10.Bg5+",
+     "accept": [
+      "d2g5"
+     ],
+     "say": "Double check! The bishop and the rook both give check. The king must run."
+    },
+    {
+     "ply": 20,
+     "san": "11.Bd8#",
+     "accept": [
+      "g5d8"
+     ],
+     "say": "Checkmate! The other bishop guards the escape squares."
+    }
+   ]
+  },
+  {
+   "id": "immortal-1851",
+   "title": "The Immortal Game",
+   "legend": "Adolf Anderssen",
+   "white": "Adolf Anderssen",
+   "black": "Lionel Kieseritzky",
+   "year": 1851,
+   "event": "London (Immortal Game)",
+   "phase": 2,
+   "themes": [
+    "gambit",
+    "sacrifice",
+    "checkmate"
+   ],
+   "kidColor": 0,
+   "intro": "Anderssen gave away both rooks and his queen in this famous game. Can little pieces win?",
+   "outro": "Busy, active pieces can beat a big army that is still asleep at home.",
+   "stops": [
+    {
+     "ply": 42,
+     "san": "22.Qf6+",
+     "accept": [
+      "f3f6"
+     ],
+     "say": "Anderssen gives away his queen too! Now his little pieces will finish."
+    },
+    {
+     "ply": 44,
+     "san": "23.Be7#",
+     "accept": [
+      "d6e7"
+     ],
+     "say": "Checkmate with a bishop! The knights cover all the escape squares."
+    }
+   ]
+  },
+  {
+   "id": "lasker-thomas-1912",
+   "title": "The King Hunt",
+   "legend": "Edward Lasker",
+   "white": "Edward Lasker",
+   "black": "George Alan Thomas",
+   "year": 1912,
+   "event": "London",
+   "phase": 1,
+   "themes": [
+    "sacrifice",
+    "king hunt",
+    "checkmate"
+   ],
+   "kidColor": 0,
+   "intro": "In this game the black king gets chased all the way across the board!",
+   "outro": "A king out in the open is in big danger. Keep your king safe at home!",
+   "stops": [
+    {
+     "ply": 20,
+     "san": "11.Qxh7+",
+     "accept": [
+      "h5h7"
+     ],
+     "say": "Lasker gives his queen to pull the king out of its castle. The hunt begins!"
+    },
+    {
+     "ply": 34,
+     "san": "18.Kd2#",
+     "accept": [
+      "e1d2",
+      "e1c1"
+     ],
+     "say": "Checkmate! Even the white king helps. Castling long would be checkmate too!"
+    }
+   ]
+  },
+  {
+   "id": "game-of-century-1956",
+   "title": "The Game of the Century",
+   "legend": "Bobby Fischer",
+   "white": "Donald Byrne",
+   "black": "Robert James Fischer",
+   "year": 1956,
+   "event": "Rosenwald Memorial (Game of the Century)",
+   "phase": 2,
+   "themes": [
+    "defence",
+    "sacrifice",
+    "black"
+   ],
+   "kidColor": 1,
+   "intro": "Bobby Fischer was only 13 years old when he played this game with the black pieces!",
+   "outro": "Fischer's pieces worked together like a team, and the white king never got to castle.",
+   "stops": [
+    {
+     "ply": 33,
+     "san": "17...Be6",
+     "accept": [
+      "g4e6"
+     ],
+     "say": "Fischer lets his queen be taken! In return his pieces will chase the white king."
+    }
+   ]
+  },
+  {
+   "id": "kasparov-topalov-1999",
+   "title": "Kasparov's Immortal",
+   "legend": "Garry Kasparov",
+   "white": "Garry Kasparov",
+   "black": "Veselin Topalov",
+   "year": 1999,
+   "event": "Wijk aan Zee (Kasparov's Immortal)",
+   "phase": 3,
+   "themes": [
+    "sacrifice",
+    "king hunt",
+    "attack"
+   ],
+   "kidColor": 0,
+   "intro": "Kasparov was world champion. Here he gives away a rook to chase the king up the board.",
+   "outro": "Brave attacks need careful thinking. Kasparov calculated many moves ahead.",
+   "stops": [
+    {
+     "ply": 46,
+     "san": "24.Rxd4",
+     "accept": [
+      "d1d4"
+     ],
+     "say": "A brave rook sacrifice! The computer says it is about even, but the king gets chased."
+    }
+   ]
+  },
+  {
+   "id": "capablanca-tartakower-1924",
+   "title": "Capablanca's King Walk",
+   "legend": "José Raúl Capablanca",
+   "white": "Capablanca, Jose Raul",
+   "black": "Tartakower, Saviely",
+   "year": 1924,
+   "event": "New York",
+   "phase": 4,
+   "themes": [
+    "endgame",
+    "active king",
+    "rook"
+   ],
+   "kidColor": 0,
+   "intro": "Capablanca was famous for endgames. Watch his king walk up the board to help his pawns.",
+   "outro": "In the endgame the king is a fighter. Bring it into the game!",
+   "stops": [
+    {
+     "ply": 68,
+     "san": "35.Kg3",
+     "accept": [
+      "f3g3"
+     ],
+     "say": "Capablanca lets a pawn go so his king can march forward. An active king is a strong king!"
+    }
+   ]
+  },
+  {
+   "id": "carlsen-ernst-2004",
+   "title": "Young Carlsen Attacks",
+   "legend": "Magnus Carlsen",
+   "white": "Carlsen,M",
+   "black": "Ernst,S",
+   "year": 2004,
+   "event": "GMC",
+   "phase": 3,
+   "themes": [
+    "attack",
+    "sacrifice",
+    "checkmate"
+   ],
+   "kidColor": 0,
+   "intro": "Magnus Carlsen was 13 here. He later became world champion. Watch him attack the castled king!",
+   "outro": "Carlsen opened lines to the king and brought every piece to the attack.",
+   "stops": [
+    {
+     "ply": 34,
+     "san": "18.Ng6",
+     "accept": [
+      "e5g6"
+     ],
+     "say": "The knight jumps in to break open the king's pawns."
+    },
+    {
+     "ply": 40,
+     "san": "21.Bxh6",
+     "accept": [
+      "f4h6"
+     ],
+     "say": "Another sacrifice! The pawns in front of the king disappear."
+    },
+    {
+     "ply": 42,
+     "san": "22.Rxh6+",
+     "accept": [
+      "h1h6"
+     ],
+     "say": "The rook joins the attack with check. The king has nowhere safe to go."
+    }
+   ]
+  }
+ ]
+}
