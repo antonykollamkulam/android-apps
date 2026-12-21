@@ -2,6 +2,10 @@
 
 Assistant skills, one folder per skill. Each folder has a `SKILL.md` that describes when to use the skill and the steps to follow. Some also include helper scripts.
 
+## Download
+
+All skills in one zip: **[robo-skills-20261221.zip](https://github.com/antonykollamkulam/android-apps/releases/download/skills-v1.0/robo-skills-20261221.zip)** ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/skills-v1.0)).
+
 ## How to use
 
 Copy a skill folder into your assistant's skills directory, then ask for the task in plain words (for example, "analyse this company's quarterly results"). The skill's description says when it applies.

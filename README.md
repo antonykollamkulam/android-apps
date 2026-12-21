@@ -6,10 +6,10 @@ Free Android apps by Antony Mathew. Each app has its own folder with details and
 |---|---|---|
 | [Little Grandmaster](little-grandmaster/) | Offline chess learning app for children: lessons, puzzles, games against the computer, and a Grown-ups area. | [Little Grandmaster v3.2.3 APK](https://github.com/antonykollamkulam/android-apps/releases/download/little-grandmaster-v3.2.3/Little-Grandmaster-v3.2.3-release.apk) (Android 7.0+) |
 | [Sightline](sightline/) | Point your phone at the landscape and see where a place, peak or saved pin is, with distance, bearing and elevation. | [Sightline v1.0.2 APK](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v1.0.2/Sightline-v1.0.2.apk) (Android 12+) |
-| [Dwarf EQ Guide](dwarf-eq-guide/) | Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode. Early prototype, no APK yet. | Source only |
+| [Dwarf EQ Guide](dwarf-eq-guide/) | Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode. Early preview (prototype): Bluetooth connection and plate solving are simulated. | [Dwarf EQ Guide v1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v1.0/Dwarf-EQ-Guide-v1.0.apk) (Android 7.0+) |
 | [Tailspin](tailspin/) | Phone control app, similar to Freefall but for the phone: reads the screen and taps and types for you, and asks before anything that sends, posts, deletes or pays. In development. | [Tailspin 1.5.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/tailspin-v1.5.0/Tailspin-1.5.0.apk) (Android 11+) |
 
-Also here: [skills](skills/), assistant skills for astrophotography processing and trading/NSE research.
+Also here: [skills](skills/), assistant skills for astrophotography processing and trading/NSE research. Download all 15 skills as one zip: [robo-skills-20261221.zip](https://github.com/antonykollamkulam/android-apps/releases/download/skills-v1.0/robo-skills-20261221.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/skills-v1.0)).
 
 ## Little Grandmaster
 
@@ -32,7 +32,9 @@ Point your phone. Find the place. Search for a place, peak or saved pin, point t
 
 ## Dwarf EQ Guide
 
-Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode, with visual alignment guides, star-field verification and object suggestions. Early prototype: Bluetooth connection and plate solving are simulated in the current source. Source only, no APK yet.
+Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode, with visual alignment guides, star-field verification and object suggestions. Early preview (prototype): Bluetooth connection and plate solving are simulated in the current source.
+
+**[Download Dwarf-EQ-Guide-v1.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v1.0/Dwarf-EQ-Guide-v1.0.apk)** (version 1.0, Android 7.0+)
 
 ## Tailspin
 
@@ -46,3 +48,10 @@ These apps are not on Google Play, so Android asks for permission to install the
 2. Open the downloaded file (from the download notification, or from **Files > Downloads**).
 3. If Android says installing from this source isn't allowed, tap **Settings**, turn on **Allow from this source**, then go back.
 4. Tap **Install**, then **Open**.
+
+## Licence
+
+Everything in this repository is released under the [MIT Licence](LICENSE), Copyright (c) 2026 Antony Mathew, except:
+
+- `little-grandmaster/`, which is licensed under GPL-3.0 because it includes the Stockfish chess engine (GPL-3.0). See [little-grandmaster/LICENSE](little-grandmaster/LICENSE).
+- The `trader-*` skills in `skills/`, which are adapted from [Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) and are credited to Jake Schincariol. They are covered by his MIT licence in [skills/LICENSE-day-trader-skill.txt](skills/LICENSE-day-trader-skill.txt).

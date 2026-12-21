@@ -1,0 +1,11 @@
+Dwarf EQ Guide shows guided setup screens for putting a Dwarf 3 smart telescope into EQ mode, with visual alignment guides, star-field verification and object suggestions.
+
+The app has three screens, in order:
+
+1. Dwarf 3 Setup (connect): asks for Location and Bluetooth permissions, then a Scan & Connect button.
+2. EQ alignment: uses the phone camera preview, with the steps Rough Alignment, Automated Polar Alignment, Fine Adjustment and Alignment Complete.
+3. Observation Deck (tracking): shows GPS latitude and longitude and local time, and a "Tonight's Best Targets" list sorted by how close each object's listed latitude is to yours.
+
+Early preview (prototype): in the current version the Bluetooth connection and the plate-solving step are simulated. It does not talk to the telescope yet.
+
+Requires Android 7.0 or newer.

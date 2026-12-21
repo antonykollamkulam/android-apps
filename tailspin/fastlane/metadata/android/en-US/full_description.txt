@@ -1,0 +1,10 @@
+Tailspin is a phone control app: similar to Freefall, but for the phone. Freefall is an assistant that operates a computer for you. This app brings the same idea to your Android phone.
+
+- Reads what is on your phone's screen, and taps and types for you.
+- Can take tasks sent by the assistant, or you can talk to it directly on the phone.
+- You choose which apps on your phone it is allowed to work with.
+- It asks you before anything that sends, posts, deletes or pays.
+
+Status: in development. Version 1.5.0 is an early build.
+
+Requires Android 11 or newer.

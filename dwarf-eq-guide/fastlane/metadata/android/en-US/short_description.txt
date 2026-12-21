@@ -1,0 +1,1 @@
+Guided setup screens for putting a Dwarf 3 telescope into EQ mode. Early preview.

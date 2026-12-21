@@ -1,0 +1,1 @@
+Phone control app: reads the screen and taps and types for you. In development.

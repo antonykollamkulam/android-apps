@@ -57,3 +57,7 @@ The source is in this folder:
 To build: open `v3/` in [Android Studio](https://developer.android.com/studio), or run `./gradlew assembleDebug` from `v3/`.
 
 Stockfish is licensed under GPL-3.0; its license is in `v3/app/src/main/assets/licenses/STOCKFISH_GPL3.txt`.
+
+## Licence
+
+Little Grandmaster is licensed under the GNU General Public License v3.0 (GPL-3.0), because it includes the Stockfish chess engine, which is GPL-3.0. See [LICENSE](LICENSE) in this folder. The rest of the android-apps repository is MIT licensed.

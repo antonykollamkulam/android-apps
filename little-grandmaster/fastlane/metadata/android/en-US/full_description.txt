@@ -1,0 +1,14 @@
+Little Grandmaster is an offline chess learning app for children. It teaches chess step by step, from a complete beginner course to stronger play. It is fully offline: the app does not ask for internet access. It works on Android phones and tablets, in portrait and landscape.
+
+What's inside:
+
+- Learn: 66 lessons in 13 units and 5 phases, with a "My board" progress grid.
+- Puzzles: 2,700 puzzles, plus checkmate practice.
+- Challenges and Brain games.
+- Play: games against the computer (Stockfish chess engine) at different difficulty levels, and Two players on one device.
+- Masters: grandmaster games to watch and learn from.
+- Spoken guidance and commentary: a voice guides lessons and comments on games, offline.
+- Trophies and a Scrapbook of progress.
+- Grown-ups: a parent area, behind a grown-up check, with daily time and games limits and a progress report.
+
+Requires Android 7.0 or newer.

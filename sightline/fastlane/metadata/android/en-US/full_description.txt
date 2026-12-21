@@ -1,0 +1,13 @@
+Point your phone. Find the place.
+
+Sightline turns your phone's camera into a viewfinder for places. Search for a place, peak or saved pin, point the phone, and Sightline draws a dotted line to where it is, with the distance, bearing and elevation. If the spot is hidden behind a ridge, the line shows that. If it is off-screen, Sightline tells you which way to turn.
+
+- Find a place: search places, peaks and your pins. Results show distance and direction. You can also drop a pin on the map or save where you are standing.
+- Line to the target: a dotted line runs from you to the chosen spot, labelled with its name and distance. It marks when the spot is behind higher ground.
+- Turn guidance: when the target is off-screen, an arrow and a "Turn 70° left" style prompt guide you, and the phone vibrates when the target comes into view.
+- Tap a spot: tap in the camera view to identify the ground point, with distance, elevation, height above you and a terrain profile. You can save it as a pin or set it as the target.
+- Compass fix: if the compass is off, Sightline asks you to wave the phone in a figure 8, then lets you lock the heading by aligning with the Sun or a known peak. A gyro hold option is available.
+- Directions: open the target in Google Maps.
+- Offline terrain and places: includes a Central Kerala terrain model and an offline places list. Online search adds more results when connected. Google Places search is optional and stays hidden unless a Places API key is added in Settings.
+
+Requires Android 12 or newer, with camera, location and compass sensors.
