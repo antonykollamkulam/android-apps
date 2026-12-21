@@ -9,7 +9,7 @@ Free Android apps by Antony Mathew. Each app has its own folder with details and
 | [Dwarf EQ Guide](dwarf-eq-guide/) | Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode. Early preview (prototype): Bluetooth connection and plate solving are simulated. | [Dwarf EQ Guide v1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v1.0/Dwarf-EQ-Guide-v1.0.apk) (Android 7.0+) |
 | [Tailspin](tailspin/) | Phone control app, similar to Freefall but for the phone: reads the screen and taps and types for you, and asks before anything that sends, posts, deletes or pays. In development. | [Tailspin 1.5.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/tailspin-v1.5.0/Tailspin-1.5.0.apk) (Android 11+) |
 
-Also here: [skills](skills/), assistant skills for astrophotography processing and trading/NSE research. Download all 15 skills as one zip: [robo-skills-20261221.zip](https://github.com/antonykollamkulam/android-apps/releases/download/skills-v1.0/robo-skills-20261221.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/skills-v1.0)).
+Also here: [Ask Trading](skills/), assistant skills for trading and NSE research, plus one for astrophotography processing. Download all 15 skills as one zip: [ask-trading-v1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.0/ask-trading-v1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.0)).
 
 ## Little Grandmaster
 

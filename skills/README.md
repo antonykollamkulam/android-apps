@@ -1,43 +1,90 @@
-# Skills
+# 📈 Ask Trading v1.0
 
-Assistant skills, one folder per skill. Each folder has a `SKILL.md` that describes when to use the skill and the steps to follow. Some also include helper scripts.
+**Ask Trading** is a set of assistant skills for AI agents. Most of them cover Indian equity (NSE/BSE) research and trading-desk workflows: reading filings and news, scanning charts, planning entries and exits, sizing positions, running risk checks and reviewing trades. It also includes one astrophotography skill for processing narrowband nebula images from a smart telescope.
 
-## Download
+A skill is a folder with a `SKILL.md` file. The file tells an AI assistant when the skill applies and which steps and rules to follow. Some skills also include a helper script. You download the skills, copy them into your assistant's skills folder, and ask for the task in plain words.
 
-All skills in one zip: **[robo-skills-20261221.zip](https://github.com/antonykollamkulam/android-apps/releases/download/skills-v1.0/robo-skills-20261221.zip)** ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/skills-v1.0)).
+**15 skills · one zip · MIT licensed · free**
 
-## How to use
+## ⬇️ Download
 
-Copy a skill folder into your assistant's skills directory, then ask for the task in plain words (for example, "analyse this company's quarterly results"). The skill's description says when it applies.
+**[ask-trading-v1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.0/ask-trading-v1.0.zip)** ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.0))
 
-## Astrophotography
+The file size and SHA-256 checksum are listed on the [release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.0).
 
-| Skill | What it does |
-|---|---|
-| [narrowband-nebula-processing](narrowband-nebula-processing/) | Processes a stacked smart-telescope FITS (Dwarf 3, Seestar) of a nebula shot through a duo-band (Ha + OIII) filter, without inventing detail. |
+## 🗂️ Skills included
 
-## Trading and NSE research
-
-These skills help an assistant research and check trades. They are informational tools, not financial advice.
+### 🔎 Research and news
 
 | Skill | What it does |
 |---|---|
-| [nse-earnings-analyst](nse-earnings-analyst/) | Analyses a company's quarterly earnings, revenue, margins, EPS growth and results dates on NSE. |
-| [nse-insider-tracker](nse-insider-tracker/) | Tracks insider buying or selling, promoter transactions, pledge changes, SAST filings and bulk/block deals. |
-| [nse-news-monitor](nse-news-monitor/) | Checks breaking news, exchange filings, corporate actions and surveillance status for NSE stocks. |
-| [trade-risk-and-replay-check](trade-risk-and-replay-check/) | Sizes a trade ticket from a desk ledger, checks pre-trade risk limits and halts, and gates a 10,000-path intraday replay. |
-| [trader-scanner](trader-scanner/) | Scans charts or a watchlist for daily and intraday setups. |
-| [trader-news](trader-news/) | Checks news, filings, corporate actions and earnings blackouts for a watchlist. |
-| [trader-entry](trader-entry/) | Times an intraday entry bar by bar. |
-| [trader-exit](trader-exit/) | Sets stop-loss, profit target and flat-by exit time. |
-| [trader-budget](trader-budget/) | Sizes a trade into whole shares from budget and max loss. |
-| [trader-risk](trader-risk/) | Runs the pre-trade risk gate. |
-| [trader-broker](trader-broker/) | Renders an order ticket, checks approval gates and records results. |
-| [trader-alerts](trader-alerts/) | Sets and checks price alerts and market clock reminders. |
-| [trader-analyst](trader-analyst/) | Analyses quarterly earnings before trading. |
-| [trader-pelosi](trader-pelosi/) | Tracks public politician and corporate insider trade disclosures. |
-| [trader-timemachine](trader-timemachine/) | Replays a planned trade 10,000 times from recent intraday bars. |
+| [nse-earnings-analyst](https://github.com/antonykollamkulam/android-apps/tree/main/skills/nse-earnings-analyst) | Reads a company's filed quarterly results (revenue, operating margin, profit, EPS) and compares quarters year on year and quarter on quarter. It flags one-off items and checks whether the next results date falls inside a planned trade. |
+| [nse-insider-tracker](https://github.com/antonykollamkulam/android-apps/tree/main/skills/nse-insider-tracker) | Tracks public insider and promoter disclosures, pledge changes, SAST filings and bulk or block deals from official NSE/BSE filings, and reports how many days after each trade it was disclosed. |
+| [nse-news-monitor](https://github.com/antonykollamkulam/android-apps/tree/main/skills/nse-news-monitor) | Checks exchange announcements, board-meeting notices, corporate actions, ASM/GSM surveillance lists and the F&O ban list for a stock or watchlist. It gives each stock an event-risk verdict: BLACKOUT, CHECK or NONE. |
+| [trader-analyst](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-analyst) | Analyses a company's filed quarterly earnings, including revenue and margin trends (year on year, quarter on quarter, trailing twelve months), earnings-call takeaways and upcoming results dates, before trading. |
+| [trader-news](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-news) | Checks breaking news, exchange filings, corporate actions and earnings blackout dates for watchlist stocks before taking or holding a trade, and flags stocks moving 3% or more. |
+| [trader-pelosi](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-pelosi) | Tracks public stock-trade disclosures by politicians and corporate insiders, parses the filing PDFs into structured rows, and states the disclosure delay for each one. |
 
-## Attribution
+### 🧭 Trade planning and risk
 
-The `trader-*` skills are adapted from [Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill), which is MIT licensed. Its license is kept in [LICENSE-day-trader-skill.txt](LICENSE-day-trader-skill.txt).
+| Skill | What it does |
+|---|---|
+| [trader-scanner](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-scanner) | Scans a watchlist or stock universe for daily setups (20-day breakout, bull flag, 20-day moving-average reclaim, RSI oversold bounce) and intraday 5-minute opening-range breakouts. |
+| [trader-entry](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-entry) | Watches a setup bar by bar on 1-minute or 5-minute candles and finds the first completed bar that closes above the opening-range high or a set price level, with optional volume confirmation. It is read-only and never places an order. |
+| [trader-exit](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-exit) | Sets the stop-loss, profit target (as a multiple of the initial risk), risk per share and mandatory flat-by exit time before a trade is entered or sized. |
+| [trader-timemachine](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-timemachine) | Replays a planned intraday trade 10,000 times using the stock's own recent 5-minute bars, and runs the same rule across past sessions. It reports how often the target or the stop came first, after costs. |
+| [trader-budget](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-budget) | Sizes a trade in whole shares from the desk budget, the maximum loss per trade (including brokerage, taxes and slippage), the position cap and a cash buffer. |
+| [trader-risk](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-risk) | Runs the pre-trade risk gate on a proposed order: stop-loss present, position cap, daily, weekly and drawdown loss halts, restricted symbols, event blackouts and the trading window. It returns PASS or REJECT. |
+| [trade-risk-and-replay-check](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trade-risk-and-replay-check) | Combines the risk gate, position sizing from the desk ledger and a 10,000-path intraday replay gate into one check to run before paper or live execution. |
+
+### ✅ Execution and review
+
+| Skill | What it does |
+|---|---|
+| [trader-broker](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-broker) | Shows an order ticket, checks that the risk gate passed and that you approved that one order, records the result or a paper fill, tracks the stop-loss, reconciles the order book and prepares a flatten ticket before the close. Its helper script never calls a broker API. |
+| [trader-alerts](https://github.com/antonykollamkulam/android-apps/tree/main/skills/trader-alerts) | Sets and checks price alerts (stop, target, percentage move) and market-clock reminders such as the opening bell and the flat-by-close cutoff. Alerts are informational only and never send orders. |
+
+### 🔭 Astrophotography
+
+| Skill | What it does |
+|---|---|
+| [narrowband-nebula-processing](https://github.com/antonykollamkulam/android-apps/tree/main/skills/narrowband-nebula-processing) | Processes a stacked smart-telescope FITS file (Dwarf 3, Seestar and similar) of an emission or dark nebula shot through a duo-band (Ha + OIII) filter. It uses only the original data and invents no detail. |
+
+## 📦 What's inside the zip
+
+The zip unpacks to one `skills/` folder containing:
+
+- `README.md`: this note
+- `LICENSE-day-trader-skill.txt`: Jake Schincariol's MIT licence for the `trader-*` skills
+- 15 skill folders, each with a `SKILL.md`
+- Helper files in four of the skill folders:
+  - `trader-scanner/scan.py`
+  - `trader-entry/entry.py`
+  - `trader-alerts/alerts.py` and `alerts.example.json`
+  - `trader-broker/ticket.py`
+
+## 🛠️ How to install and use
+
+1. Download `ask-trading-v1.0.zip` from the link above.
+2. Unzip it. You get a `skills/` folder with one subfolder per skill.
+3. Copy the skill folders you want into your AI assistant's skills folder. Keep each skill in its own folder, because each one relies on its own `SKILL.md`.
+4. Ask for the task in plain words, for example "analyse this company's quarterly results" or "scan my watchlist for 20-day breakouts". The assistant reads the matching `SKILL.md` and follows its steps.
+5. To run a helper script, open a terminal in that skill's folder and run, for example, `python3 scan.py --help` to see its commands.
+
+## 📋 Requirements and notes
+
+- **AI assistant:** you need an assistant that can load skills from folders containing a `SKILL.md`. The skills themselves are plain Markdown instructions.
+- **Python:** the helper scripts (`scan.py`, `entry.py`, `alerts.py`, `ticket.py`) need Python 3 and use only the Python standard library.
+- **Market data for the helper scripts:** `scan.py`, `entry.py` and `alerts.py` read free Yahoo Finance chart data, which is unofficial and can lag. Their built-in market clock and holiday lists follow US (New York) market hours, and `scan.py universe` builds its list from US-listed stocks. For NSE stocks, check the session times and holidays the scripts use, or give them saved chart data with the offline options.
+- **Data sources:** the research skills rely on the assistant being able to read official exchange filings and disclosures (NSE/BSE) and cite them with dates and links.
+- **Trading desk files:** several trading skills read and write working files in a `trader/` folder, such as the trade plan, watchlist, desk ledger and order log.
+- **Astrophotography skill:** it runs in Python and uses packages such as astropy, numpy, photutils, scipy, scikit-image, tifffile and opencv. It also uses command-line tools such as Siril, StarNet++ and GraXpert when they are available.
+
+## ⚠️ Disclaimer
+
+Ask Trading is provided for information and education only. **It is not financial, investment or trading advice**, and it is not a recommendation to buy or sell any security. The skills summarise public information and apply mechanical rules. They cannot predict prices, and past behaviour or replay results do not guarantee future results. A stop-loss is a plan, not a guarantee. Trading and investing involve risk, including the loss of money. **You trade at your own risk** and are responsible for your own decisions. Consider consulting a SEBI-registered investment adviser before acting.
+
+## 📄 Licences
+
+- The skills are released under the [MIT Licence](https://github.com/antonykollamkulam/android-apps/blob/main/LICENSE).
+- The `trader-*` skills are adapted from [Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) and are credited to Jake Schincariol. They keep his MIT licence, included in the zip as `skills/LICENSE-day-trader-skill.txt`.
