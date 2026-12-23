@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
@@ -686,8 +687,11 @@ fun CameraScreen(
             }
         }
 
-        // 4. LEFT MINI VIEWSHED RADAR (Tap to open full-screen Viewshed Map!)
-        if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None) {
+        // 4. LEFT MINI VIEWSHED RADAR (auto-hides during off-screen turn card or open drawer so UI never collides)
+        val offscreenGuiding = target != null && targetHit != null && !targetHit.onScreen
+        var toolsExpanded by remember { mutableStateOf(false) }
+
+        if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None && !offscreenGuiding && !toolsExpanded) {
             ViewshedMiniRadar(
                 headingDeg = state.pose.headingDeg,
                 fovDeg = state.horizontalFovDeg,
@@ -702,15 +706,68 @@ fun CameraScreen(
             )
         }
 
-        // 5. RIGHT FLOATING QUICK-DOCK
+        // 5. RIGHT FLOATING QUICK-DOCK (Minimalist 3-button primary rail + expandable labeled Tools Drawer!)
         if (!state.horizonAlignMode && state.sheet == Sheet.None) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.End,
             ) {
+                AnimatedVisibility(visible = toolsExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(palette.surfaceSolid)
+                            .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                            .padding(vertical = 6.dp, horizontal = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        LabeledToolRow(Icons.Outlined.Terrain, "Visible Peaks") {
+                            toolsExpanded = false; vm.openSheet(Sheet.VisiblePeaks)
+                        }
+                        LabeledToolRow(Icons.Outlined.WbSunny, "Sun & Moon", active = state.timeOffsetMinutes != 0 || state.dateOffsetDays != 0) {
+                            toolsExpanded = false; vm.openSheet(Sheet.SunMoon)
+                        }
+                        LabeledToolRow(Icons.Outlined.Explore, "Calibrate", active = state.gyroHold) {
+                            toolsExpanded = false; vm.openSheet(Sheet.Calibration)
+                        }
+                        LabeledToolRow(Icons.Outlined.TouchApp, if (state.touchPanMode) "Live Compass" else "Touch Pan", active = state.touchPanMode) {
+                            toolsExpanded = false; vm.toggleTouchPanMode()
+                        }
+                        LabeledToolRow(Icons.Outlined.CameraAlt, "AR Snapshot") {
+                            toolsExpanded = false
+                            val bg = if (!purePanorama && state.showCamera && !state.demoMode) {
+                                runCatching { previewRef.value?.bitmap }.getOrNull()
+                            } else null
+                            val file = SnapshotExporter.renderPostcard(
+                                context = context,
+                                background = bg,
+                                width = state.viewportW.roundToInt(),
+                                height = state.viewportH.roundToInt(),
+                                basis = state.pose.basis,
+                                headingDeg = state.pose.headingDeg,
+                                observerLat = state.observer.latitude,
+                                observerLon = state.observer.longitude,
+                                observerAltM = state.observer.effectiveEyeM,
+                                panorama = state.panorama,
+                                landmarks = state.visibleLandmarks,
+                                targetTitle = state.target?.place?.name,
+                                imperial = state.settings.useImperial,
+                            )
+                            SnapshotExporter.shareFile(context, file, "image/png", "Share Sightline Snapshot")
+                        }
+                        LabeledToolRow(Icons.Outlined.PhotoLibrary, "Photo Peak ID") {
+                            toolsExpanded = false; onPickPhotoForId()
+                        }
+                        LabeledToolRow(Icons.Outlined.Settings, "Settings") {
+                            toolsExpanded = false; vm.navigate(Route.Settings)
+                        }
+                    }
+                }
+
+                // Always-clean 3-icon primary rail (same calm footprint as v1.0.2!)
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(24.dp))
@@ -720,50 +777,18 @@ fun CameraScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    DockButton(Icons.Outlined.Layers, "Layers & Fly", active = state.settings.panoramaBlend > 0.5f) {
-                        vm.openSheet(Sheet.LayersAndFly)
+                    DockButton(Icons.Outlined.Layers, "Panorama & Fly", active = state.settings.panoramaBlend > 0.5f || state.observer.altitudeBoostM > 1.0) {
+                        toolsExpanded = false; vm.openSheet(Sheet.LayersAndFly)
                     }
                     DockButton(Icons.Outlined.FilterCenterFocus, "Telescope", active = state.telescopeMode) {
-                        vm.toggleTelescopeMode()
+                        toolsExpanded = false; vm.toggleTelescopeMode()
                     }
-                    DockButton(Icons.Outlined.Terrain, "Visible Peaks") {
-                        vm.openSheet(Sheet.VisiblePeaks)
-                    }
-                    DockButton(Icons.Outlined.WbSunny, "Sun & Moon", active = state.timeOffsetMinutes != 0 || state.dateOffsetDays != 0) {
-                        vm.openSheet(Sheet.SunMoon)
-                    }
-                    DockButton(Icons.Outlined.Explore, "Calibrate", active = state.gyroHold) {
-                        vm.openSheet(Sheet.Calibration)
-                    }
-                    DockButton(Icons.Outlined.TouchApp, "Touch Pan", active = state.touchPanMode) {
-                        vm.toggleTouchPanMode()
-                    }
-                    DockButton(Icons.Outlined.CameraAlt, "Snapshot") {
-                        val bg = if (!purePanorama && state.showCamera && !state.demoMode) {
-                            runCatching { previewRef.value?.bitmap }.getOrNull()
-                        } else null
-                        val file = SnapshotExporter.renderPostcard(
-                            context = context,
-                            background = bg,
-                            width = state.viewportW.roundToInt(),
-                            height = state.viewportH.roundToInt(),
-                            basis = state.pose.basis,
-                            headingDeg = state.pose.headingDeg,
-                            observerLat = state.observer.latitude,
-                            observerLon = state.observer.longitude,
-                            observerAltM = state.observer.effectiveEyeM,
-                            panorama = state.panorama,
-                            landmarks = state.visibleLandmarks,
-                            targetTitle = state.target?.place?.name,
-                            imperial = state.settings.useImperial,
-                        )
-                        SnapshotExporter.shareFile(context, file, "image/png", "Share Sightline Snapshot")
-                    }
-                    DockButton(Icons.Outlined.PhotoLibrary, "Photo Peak ID") {
-                        onPickPhotoForId()
-                    }
-                    DockButton(Icons.Outlined.Settings, "Settings") {
-                        vm.navigate(Route.Settings)
+                    DockButton(
+                        icon = if (toolsExpanded) Icons.Outlined.Close else Icons.Outlined.MoreHoriz,
+                        label = "Tools",
+                        active = toolsExpanded,
+                    ) {
+                        toolsExpanded = !toolsExpanded
                     }
                 }
 
@@ -1209,6 +1234,33 @@ private fun DockButton(icon: ImageVector, label: String, active: Boolean = false
             contentDescription = label,
             tint = if (active) Color.White else palette.textPrimary,
             modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun LabeledToolRow(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalSightlinePalette.current
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) palette.accent.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) palette.accentBright else palette.textPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = label,
+            color = if (active) palette.accentBright else palette.textPrimary,
+            fontSize = 12.5.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         )
     }
 }
