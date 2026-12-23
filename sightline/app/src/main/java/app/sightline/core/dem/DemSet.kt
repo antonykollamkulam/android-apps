@@ -216,7 +216,7 @@ class DemSet(initialTiles: List<DemTile> = emptyList()) : ElevationSource {
     }
 
     companion object {
-        private val TERRARIUM_ZOOMS = intArrayOf(12, 11, 10)
+        private val TERRARIUM_ZOOMS = intArrayOf(12, 11, 10, 9, 8)
 
         private fun tileKey(z: Int, x: Int, y: Int): Long =
             (z.toLong() shl 40) or ((x.toLong() and 0xFFFFFL) shl 20) or (y.toLong() and 0xFFFFFL)

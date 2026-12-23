@@ -11,6 +11,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.sightline.BuildConfig
 import app.sightline.core.dem.DemSet
+import app.sightline.core.flight.Airport
+import app.sightline.core.flight.FlightEngine
+import app.sightline.core.flight.FlightLandmark
+import app.sightline.core.flight.FlightPoseEstimate
+import app.sightline.core.flight.PassingAlert
+import app.sightline.core.flight.SeatRecommendation
+import app.sightline.core.flight.WindowSide
+import app.sightline.core.flight.WorldAviationCatalog
 import app.sightline.core.geo.CameraBasis
 import app.sightline.core.geo.CameraPose
 import app.sightline.core.geo.Canon
@@ -88,6 +96,7 @@ enum class Sheet {
     Calibration,
     LayersAndFly,
     SensorHealth,
+    Flight,
 }
 
 enum class SearchFilter(val label: String) {
@@ -98,6 +107,26 @@ enum class SearchFilter(val label: String) {
 }
 
 enum class AccuracyLevel { High, Medium, Low }
+
+data class FlightState(
+    val active: Boolean = false,
+    val origin: Airport = WorldAviationCatalog.byIata("COK") ?: WorldAviationCatalog.airports.first(),
+    val destination: Airport = WorldAviationCatalog.byIata("DXB") ?: WorldAviationCatalog.airports[1],
+    val windowSide: WindowSide = WindowSide.RIGHT,
+    val cruiseAltitudeFt: Int = 35_000,
+    val progressFraction: Double = 0.08,
+    val departureOffsetHours: Int = 0,
+    val useLiveGps: Boolean = true,
+    val usingLiveGpsNow: Boolean = false,
+    val nightFlightAntiGlare: Boolean = false,
+    val pose: FlightPoseEstimate? = null,
+    val cabinAltitudeFt: Int? = null,
+    val seatAdvice: SeatRecommendation? = null,
+    val passingHomeAlert: PassingAlert? = null,
+    val upcomingAlerts: List<PassingAlert> = emptyList(),
+    val windowLandmarks: List<FlightLandmark> = emptyList(),
+    val corridorTilesCached: Int = 0,
+)
 
 data class ObserverFix(
     val latitude: Double = Canon.ILLIKKAL_LAT,
@@ -222,6 +251,8 @@ data class UiState(
     val isSearchingOnline: Boolean = false,
     // Photo Peak ID
     val photoId: PhotoIdState = PhotoIdState(),
+    // Airplane Window Mode
+    val flight: FlightState = FlightState(),
     // Auto-updater & Offline downloads
     val updateState: UpdateState = UpdateState.Idle,
     val offlineDownload: OfflineDownloadProgress = OfflineDownloadProgress(),
@@ -621,6 +652,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     private fun onLocationSample(sample: LocationSample) {
         lastGpsLocation = sample
         val cur = _state.value
+        if (cur.flight.active && cur.flight.useLiveGps) {
+            refreshFlightCalculations(liveSample = sample)
+            return
+        }
         if (cur.demoMode || cur.observer.isTeleported) return
 
         val moved = movedMeters(cur.observer.latitude, cur.observer.longitude, sample.latitude, sample.longitude)
@@ -1502,6 +1537,250 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         bannerJob = viewModelScope.launch {
             delay(3600)
             _state.update { it.copy(bannerMessage = null) }
+        }
+    }
+
+    // =========================================================================
+    // AIRPLANE WINDOW MODE (Sightline Flight)
+    // =========================================================================
+
+    fun openFlightSetup() {
+        _state.update { it.copy(sheet = Sheet.Flight) }
+        refreshFlightCalculations()
+    }
+
+    fun startFlightMode() {
+        val f = _state.value.flight
+        _state.update {
+            it.copy(
+                sheet = Sheet.None,
+                route = Route.Camera,
+                demoMode = false,
+                flight = f.copy(active = true),
+            )
+        }
+        refreshFlightCalculations()
+        lockWindowSeatGyro(silent = true)
+        showBanner("Flight Mode active: ${f.origin.iata} -> ${f.destination.iata} (${f.windowSide.label})")
+    }
+
+    fun exitFlightMode() {
+        val wasNight = _state.value.flight.nightFlightAntiGlare
+        _state.update {
+            it.copy(
+                flight = it.flight.copy(active = false, nightFlightAntiGlare = false),
+            )
+        }
+        if (wasNight) {
+            updateSettings { it.copy(displayMode = DisplayMode.STANDARD) }
+        }
+        setGyroHold(false)
+        returnToGpsLocation()
+        showBanner("Exited Airplane Window Mode")
+    }
+
+    fun setFlightOrigin(airport: Airport) {
+        _state.update { it.copy(flight = it.flight.copy(origin = airport)) }
+        refreshFlightCalculations()
+    }
+
+    fun setFlightDestination(airport: Airport) {
+        _state.update { it.copy(flight = it.flight.copy(destination = airport)) }
+        refreshFlightCalculations()
+    }
+
+    fun swapFlightAirports() {
+        _state.update { cur ->
+            val f = cur.flight
+            cur.copy(flight = f.copy(origin = f.destination, destination = f.origin))
+        }
+        refreshFlightCalculations()
+    }
+
+    fun setFlightWindowSide(side: WindowSide) {
+        _state.update { it.copy(flight = it.flight.copy(windowSide = side)) }
+        refreshFlightCalculations()
+        if (_state.value.flight.active) lockWindowSeatGyro(silent = true)
+    }
+
+    fun setFlightProgress(fraction: Double) {
+        _state.update {
+            it.copy(flight = it.flight.copy(progressFraction = fraction.coerceIn(0.0, 1.0), useLiveGps = false))
+        }
+        refreshFlightCalculations()
+    }
+
+    fun setFlightUseLiveGps(enabled: Boolean) {
+        _state.update { it.copy(flight = it.flight.copy(useLiveGps = enabled)) }
+        refreshFlightCalculations(liveSample = if (enabled) lastGpsLocation else null)
+    }
+
+    fun setFlightCruiseAltitudeFt(feet: Int) {
+        _state.update { it.copy(flight = it.flight.copy(cruiseAltitudeFt = feet.coerceIn(5_000, 45_000))) }
+        refreshFlightCalculations()
+    }
+
+    fun setFlightDepartureOffsetHours(hours: Int) {
+        _state.update { it.copy(flight = it.flight.copy(departureOffsetHours = hours.coerceIn(-12, 24))) }
+        refreshFlightCalculations()
+    }
+
+    /**
+     * Fuselage-Proof Window-Seat Gyro Lock:
+     * Snaps Sightline's heading perpendicular to the aircraft wing (Left -90° / Right +90°)
+     * and engages 3D Gyro Hold so metal cabin walls cannot distort your compass!
+     */
+    fun lockWindowSeatGyro(silent: Boolean = false) {
+        val fPose = _state.value.flight.pose ?: return
+        val lookHeading = fPose.windowLookBearingDeg
+        val dipPitch = (fPose.horizonDipDeg - 6.0).coerceIn(-25.0, 0.0)
+        if (orientationController.hasGyroscope && !_state.value.touchPanMode) {
+            val delta = signedDeltaDegrees(_state.value.pose.headingDeg, lookHeading)
+            val newOff = signedDeltaDegrees(0.0, _state.value.settings.headingOffsetDeg + delta)
+            orientationController.setCalibrationOffsets(newOff, _state.value.settings.pitchOffsetDeg)
+            orientationController.setGyroHold(true)
+            _state.update { it.copy(gyroHold = true) }
+        } else {
+            val fov = _state.value.horizontalFovDeg
+            val basis = basisFromPose(CameraPose(lookHeading, dipPitch, 0.0, fov))
+            _state.update {
+                it.copy(
+                    touchPanMode = true,
+                    pose = it.pose.copy(headingDeg = lookHeading, pitchDeg = dipPitch, rollDeg = 0.0, basis = basis),
+                )
+            }
+        }
+        if (!silent) {
+            showBanner("Window locked to ${fPose.windowLookBearingDeg.toInt()}° (${_state.value.flight.windowSide.label}) with 3D Gyro Hold!")
+        }
+    }
+
+    /** Ultra-dim Anti-Reflection Night-Flight HUD prevents glass glare on cabin windows! */
+    fun toggleNightFlightMode() {
+        val next = !_state.value.flight.nightFlightAntiGlare
+        _state.update { it.copy(flight = it.flight.copy(nightFlightAntiGlare = next)) }
+        updateSettings { it.copy(displayMode = if (next) DisplayMode.NIGHT_RED else DisplayMode.STANDARD) }
+        showBanner(if (next) "Night-Flight Anti-Reflection HUD enabled" else "Standard Flight HUD enabled")
+    }
+
+    fun downloadFlightCorridorOffline() {
+        val f = _state.value.flight
+        val waypoints = FlightEngine.routeCorridorWaypoints(
+            LatLon(f.origin.latitude, f.origin.longitude),
+            LatLon(f.destination.latitude, f.destination.longitude),
+        )
+        viewModelScope.launch {
+            _state.update {
+                it.copy(offlineDownload = OfflineDownloadProgress(true, "Caching ${f.origin.iata}->${f.destination.iata} flight corridor...", 0, waypoints.size))
+            }
+            val (tiles, _) = network.downloadFlightCorridor(waypoints, demSet) { done, tot ->
+                _state.update { it.copy(offlineDownload = OfflineDownloadProgress(true, "Flight terrain tiles ($done/$tot)...", done, tot)) }
+            }
+            _state.update {
+                it.copy(
+                    offlineDownload = OfflineDownloadProgress(false),
+                    flight = it.flight.copy(corridorTilesCached = tiles),
+                )
+            }
+            showBanner("Flight corridor ready offline ($tiles wide-area terrain tiles cached)!")
+        }
+    }
+
+    private fun refreshFlightCalculations(liveSample: LocationSample? = null) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val cur = _state.value
+            val f = cur.flight
+            val gps = liveSample ?: if (f.useLiveGps) lastGpsLocation else null
+            // Use live GPS only if moving fast (> 180 km/h) or airborne (> 500 m alt)
+            val gpsSpeedKmh = gps?.speedMps?.let { it * 3.6 }
+            val gpsAltM = gps?.altitudeWgs84M?.let { Canon.wgs84ToMsl(it, gps.latitude, gps.longitude) }
+            val isAirborneGps = gps != null && ((gpsSpeedKmh ?: 0.0) > 180.0 || (gpsAltM ?: 0.0) > 600.0)
+
+            val fPose = FlightEngine.computeFlightPose(
+                origin = f.origin,
+                destination = f.destination,
+                progressFraction = f.progressFraction,
+                windowSide = f.windowSide,
+                cruiseAltM = f.cruiseAltitudeFt * 0.3048,
+                liveGpsLat = if (isAirborneGps) gps?.latitude else null,
+                liveGpsLon = if (isAirborneGps) gps?.longitude else null,
+                liveGpsAltM = if (isAirborneGps) gpsAltM else null,
+                liveGpsBearingDeg = if (isAirborneGps) gps?.bearingDeg?.toDouble() else null,
+                liveGpsSpeedKmh = if (isAirborneGps) gpsSpeedKmh else null,
+            )
+
+            val homePlace = cur.homePin?.toIndexedPlace()
+            val allFlightCandidates = ArrayList<IndexedPlace>().apply {
+                addAll(cur.pins.map { it.toIndexedPlace() })
+                addAll(WorldAviationCatalog.aerialLandmarks)
+                addAll(WorldAviationCatalog.airportPlaces)
+                addAll(catalogPlaces)
+            }
+
+            val depMs = System.currentTimeMillis() + f.departureOffsetHours * 3_600_000L
+            val advice = FlightEngine.recommendWindowSeat(
+                origin = f.origin,
+                destination = f.destination,
+                departureMillis = depMs,
+                landmarks = allFlightCandidates,
+                homePlace = homePlace,
+            )
+
+            val homeAlert = homePlace?.let { FlightEngine.computePassingAlert(fPose, it) }
+                ?.takeIf { it.closestDistanceM <= 320_000.0 }
+
+            val windowLandmarks = FlightEngine.computeWindowLandmarks(fPose, allFlightCandidates)
+
+            val upcoming = windowLandmarks
+                .map { FlightEngine.computePassingAlert(fPose, it.place) }
+                .filter { !it.passedAlready && it.closestDistanceM <= 260_000.0 && it.etaMinutes in 0..90 }
+                .sortedBy { it.etaMinutes }
+                .take(5)
+
+            val cabinM = FlightEngine.cabinAltitudeFromPressureM(orientationController.latestPressureHpa)
+            val cabinFt = cabinM?.let { (it * 3.28084).toInt() }
+
+            _state.update { st ->
+                val updatedFlight = st.flight.copy(
+                    usingLiveGpsNow = isAirborneGps,
+                    pose = fPose,
+                    cabinAltitudeFt = cabinFt,
+                    seatAdvice = advice,
+                    passingHomeAlert = homeAlert,
+                    upcomingAlerts = upcoming,
+                    windowLandmarks = windowLandmarks,
+                )
+                // If Flight Mode is active, also sync ObserverFix & VisibleLandmarks to the aircraft's 35,000-ft viewpoint!
+                if (updatedFlight.active) {
+                    val convertedLandmarks = windowLandmarks.map { fl ->
+                        VisibleLandmark(
+                            place = fl.place,
+                            distanceM = fl.distanceM,
+                            bearingDeg = fl.bearingDeg,
+                            apparentElevationDeg = fl.apparentElevationDeg,
+                            isVisible = true,
+                            priorityScore = fl.priority,
+                        )
+                    }
+                    val aircraftObs = st.observer.copy(
+                        latitude = fPose.latitude,
+                        longitude = fPose.longitude,
+                        groundM = fPose.altitudeM,
+                        eyeM = fPose.altitudeM,
+                        altitudeBoostM = 0.0,
+                        altitudeSource = if (isAirborneGps) "Airborne GPS" else "Flight Cruise",
+                        isTeleported = true,
+                        teleportName = "Flight ${f.origin.iata}->${f.destination.iata}",
+                    )
+                    st.copy(
+                        flight = updatedFlight,
+                        observer = aircraftObs,
+                        visibleLandmarks = convertedLandmarks,
+                    )
+                } else {
+                    st.copy(flight = updatedFlight)
+                }
+            }
         }
     }
 

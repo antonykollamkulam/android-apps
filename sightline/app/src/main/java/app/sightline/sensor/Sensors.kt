@@ -61,6 +61,8 @@ data class LocationSample(
     val altitudeWgs84M: Double?,
     val provider: String,
     val timestampMs: Long,
+    val speedMps: Float? = null,
+    val bearingDeg: Float? = null,
 )
 
 /**
@@ -425,6 +427,8 @@ class LocationController(
                 altitudeWgs84M = if (location.hasAltitude()) location.altitude else null,
                 provider = provider,
                 timestampMs = location.time.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                speedMps = if (location.hasSpeed()) location.speed else null,
+                bearingDeg = if (location.hasBearing()) location.bearing else null,
             )
         )
     }

@@ -340,4 +340,50 @@ class SightlineNetwork(private val context: Context) {
             }
         }.getOrNull()
     }
+
+    /**
+     * Downloads a compact offline flight corridor along great-circle [waypoints] using coarse z9
+     * Terrarium tiles (~78 km/tile) so terrain & mountain ranges work 100% offline in Airplane Mode!
+     */
+    suspend fun downloadFlightCorridor(
+        waypoints: List<app.sightline.core.geo.LatLon>,
+        demSet: DemSet,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null,
+    ): Pair<Int, Long> = withContext(Dispatchers.IO) {
+        val zoom = 9
+        val maxIdx = (1 shl zoom) - 1
+        val uniqueTiles = LinkedHashSet<Pair<Int, Int>>()
+        for (wp in waypoints) {
+            val (cx, cy) = TerrariumTile.latLonToTile(wp.latitude, wp.longitude, zoom)
+            for (dx in -1..1) {
+                for (dy in -1..1) {
+                    val tx = ((cx + dx) % (maxIdx + 1) + (maxIdx + 1)) % (maxIdx + 1)
+                    val ty = (cy + dy).coerceIn(0, maxIdx)
+                    uniqueTiles += tx to ty
+                }
+            }
+        }
+        val list = uniqueTiles.toList().take(36) // Keep compact (~3-6 MB total!)
+        var loaded = 0
+        var totalBytes = 0L
+        list.forEachIndexed { idx, (tx, ty) ->
+            val file = File(demCacheDir, "${zoom}_${tx}_${ty}.png")
+            val ok = if (demSet.hasTerrariumTile(zoom, tx, ty)) {
+                true
+            } else if (file.exists() && file.length() > 200) {
+                true
+            } else {
+                downloadTerrariumTile(zoom, tx, ty, file)
+            }
+            if (ok) {
+                if (!demSet.hasTerrariumTile(zoom, tx, ty)) {
+                    decodeTerrariumPng(file, zoom, tx, ty)?.let { demSet.addTerrariumTile(it) }
+                }
+                loaded++
+                totalBytes += file.length()
+            }
+            onProgress?.invoke(idx + 1, list.size)
+        }
+        loaded to totalBytes
+    }
 }

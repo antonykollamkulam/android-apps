@@ -350,13 +350,14 @@ fun CameraScreen(
                     }
                 }
 
-                // 2B. OPTIONAL 0° HORIZON LEVEL & DISTANCE RANGE GRID
-                if (state.settings.showRangeRings || state.telescopeMode) {
+                // 2B. 0° HORIZON LEVEL OR 400 km EARTH-CURVATURE FLIGHT HORIZON DIP LINE
+                if (state.settings.showRangeRings || state.telescopeMode || state.flight.active) {
+                    val elevLineDeg = if (state.flight.active) (state.flight.pose?.horizonDipDeg ?: -3.3) else 0.0
                     val horizonPath = Path()
                     var started = false
-                    for (step in -45..45 step 3) {
+                    for (step in -55..55 step 3) {
                         val az = state.pose.headingDeg + step
-                        val hit = projectDirection(az, 0.0, state.pose.basis, w, h)
+                        val hit = projectDirection(az, elevLineDeg, state.pose.basis, w, h)
                         if (hit.depthM > 0.4) {
                             if (!started) { horizonPath.moveTo(hit.x, hit.y); started = true }
                             else horizonPath.lineTo(hit.x, hit.y)
@@ -365,8 +366,8 @@ fun CameraScreen(
                     if (started) {
                         drawPath(
                             horizonPath,
-                            palette.textSecondary.copy(alpha = 0.45f),
-                            style = Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))),
+                            if (state.flight.active) palette.accentBright.copy(alpha = 0.6f) else palette.textSecondary.copy(alpha = 0.45f),
+                            style = Stroke(if (state.flight.active) 2.2f else 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))),
                         )
                     }
                 }
@@ -642,8 +643,75 @@ fun CameraScreen(
                 }
             }
 
-            // Virtual Teleport / Altitude Boost quick exit bar
-            if (state.observer.isTeleported || state.observer.altitudeBoostM > 1.0) {
+            // Airplane Window Mode compact telemetry strip (OR Virtual Teleport bar on ground)
+            if (state.flight.active) {
+                val f = state.flight
+                val fp = f.pose
+                Spacer(Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.accent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .clickable { vm.openFlightSetup() }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Flight, null, tint = palette.accentBright, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            val altFt = fp?.let { (it.altitudeM * 3.28084).roundToInt() } ?: f.cruiseAltitudeFt
+                            val spd = fp?.groundSpeedKmh?.roundToInt() ?: 850
+                            val cab = f.cabinAltitudeFt?.let { " · Cab ${it}ft" } ?: ""
+                            Text(
+                                "${f.origin.iata}→${f.destination.iata} · ${altFt}ft · ${spd}km/h$cab",
+                                color = palette.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Lock",
+                                color = palette.accentBright,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.accent.copy(alpha = 0.2f))
+                                    .clickable { vm.lockWindowSeatGyro() }
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                if (f.nightFlightAntiGlare) "Day" else "Night",
+                                color = if (f.nightFlightAntiGlare) palette.danger else palette.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.surfaceChip)
+                                    .clickable { vm.toggleNightFlightMode() }
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    f.passingHomeAlert?.let { h ->
+                        val timing = if (h.passedAlready) "passed" else "in ${h.etaMinutes} min"
+                        Text(
+                            "Home (${h.place.name}): ${(h.closestDistanceM / 1000.0).roundToInt()} km on ${h.windowSide.label} · $timing",
+                            color = palette.success,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            } else if (state.observer.isTeleported || state.observer.altitudeBoostM > 1.0) {
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -687,11 +755,11 @@ fun CameraScreen(
             }
         }
 
-        // 4. LEFT MINI VIEWSHED RADAR (auto-hides during off-screen turn card or open drawer so UI never collides)
+        // 4. LEFT MINI VIEWSHED RADAR (auto-hides during off-screen turn card, flight HUD, or open drawer so UI never collides)
         val offscreenGuiding = target != null && targetHit != null && !targetHit.onScreen
         var toolsExpanded by remember { mutableStateOf(false) }
 
-        if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None && !offscreenGuiding && !toolsExpanded) {
+        if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None && !offscreenGuiding && !toolsExpanded && !state.flight.active) {
             ViewshedMiniRadar(
                 headingDeg = state.pose.headingDeg,
                 fovDeg = state.horizontalFovDeg,
@@ -724,6 +792,9 @@ fun CameraScreen(
                             .padding(vertical = 6.dp, horizontal = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        LabeledToolRow(Icons.Outlined.Flight, if (state.flight.active) "Flight Controls" else "Airplane Mode", active = state.flight.active) {
+                            toolsExpanded = false; vm.openFlightSetup()
+                        }
                         LabeledToolRow(Icons.Outlined.Terrain, "Visible Peaks") {
                             toolsExpanded = false; vm.openSheet(Sheet.VisiblePeaks)
                         }
@@ -741,6 +812,14 @@ fun CameraScreen(
                             val bg = if (!purePanorama && state.showCamera && !state.demoMode) {
                                 runCatching { previewRef.value?.bitmap }.getOrNull()
                             } else null
+                            val snapTitle = if (state.flight.active) {
+                                val f = state.flight
+                                val altFt = f.pose?.let { (it.altitudeM * 3.28084).roundToInt() } ?: f.cruiseAltitudeFt
+                                val spd = f.pose?.groundSpeedKmh?.roundToInt() ?: 850
+                                "Flight ${f.origin.iata} → ${f.destination.iata} · ${altFt} ft · ${spd} km/h"
+                            } else {
+                                state.target?.place?.name
+                            }
                             val file = SnapshotExporter.renderPostcard(
                                 context = context,
                                 background = bg,
@@ -753,7 +832,7 @@ fun CameraScreen(
                                 observerAltM = state.observer.effectiveEyeM,
                                 panorama = state.panorama,
                                 landmarks = state.visibleLandmarks,
-                                targetTitle = state.target?.place?.name,
+                                targetTitle = snapTitle,
                                 imperial = state.settings.useImperial,
                             )
                             SnapshotExporter.shareFile(context, file, "image/png", "Share Sightline Snapshot")

@@ -28,6 +28,7 @@ Sightline v2.0 transforms your phone into a **PeakFinder-class 360° topographic
 - **Worldwide Terrain & Places:** Includes Central Kerala 30 m & 90 m SRTM DEM + offline OSM places out of the box, plus automatic local caching of **AWS Terrarium DEM** tiles and **Overpass OSM** peaks anywhere in the world (and an Offline Pack Downloader in Settings).
 - **Peak Bagger Summit Log, Google Maps Share & GPX Backup:** Share any Google Maps link or coordinates directly into Sightline, auto-log summits when within 90 m of a peak pin, and export/import all pins as standard **GPX 1.1**.
 - **Field Display Modes:** Dark Glass, **Sunlight High-Contrast** (crisp outdoor ink mode), and **Night Red-Light** (preserves night vision), plus Metric/Imperial and True/Magnetic North toggles.
+- **Airplane Window Mode (400 km High-Altitude AR):** Built-in offline global airport & landmark catalog, **Pre-Flight Left vs. Right Window Seat & Sun Advisor**, **Offline Flight Corridor** tile downloader for Airplane Mode, **Fuselage-Proof 3D Window Gyro Lock**, **400 km Earth-Curvature Horizon Dip Line**, real barometer **Cabin Pressure Altitude**, live **"Passing Home"** countdown alert, **Anti-Reflection Night-Flight HUD**, and flight-stamped window postcards.
 - **In-App Auto-Updater:** Checks GitHub Releases (`sightline-v*`), verifies optional SHA-256 checksums, downloads with a live progress bar, and launches the Android installer directly inside Sightline.
 
 ### Accuracy, Bug Fixes & Failure-Proofing (vs. v1.0.2)

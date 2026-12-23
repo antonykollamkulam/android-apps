@@ -107,6 +107,7 @@ fun ActiveSheetOverlay(state: UiState, vm: SightlineViewModel) {
                 Sheet.Calibration -> CalibrationSheetContent(state, vm)
                 Sheet.LayersAndFly -> LayersAndFlySheetContent(state, vm)
                 Sheet.SensorHealth -> SensorHealthSheetContent(state, vm)
+                Sheet.Flight -> FlightSheetContent(state, vm)
                 Sheet.None -> Unit
             }
         }
