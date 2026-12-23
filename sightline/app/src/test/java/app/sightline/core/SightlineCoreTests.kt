@@ -1,0 +1,271 @@
+package app.sightline.core
+
+import app.sightline.core.dem.DemSet
+import app.sightline.core.dem.DemTile
+import app.sightline.core.dem.ElevationSource
+import app.sightline.core.dem.TerrariumTile
+import app.sightline.core.geo.CameraPose
+import app.sightline.core.geo.Canon
+import app.sightline.core.geo.Ephemeris
+import app.sightline.core.geo.LatLon
+import app.sightline.core.geo.LatLonHeight
+import app.sightline.core.geo.PanoramaEngine
+import app.sightline.core.geo.Quat
+import app.sightline.core.geo.Vec3
+import app.sightline.core.geo.analyzeLos
+import app.sightline.core.geo.apparentElevationDeg
+import app.sightline.core.geo.basisFromPose
+import app.sightline.core.geo.computeDisplayedHorizontalFovDeg
+import app.sightline.core.geo.curvatureRefractionDropM
+import app.sightline.core.geo.directGeodesic
+import app.sightline.core.geo.inverseGeodesic
+import app.sightline.core.geo.projectDirection
+import app.sightline.core.geo.projectEnu
+import app.sightline.core.geo.raycastTerrain
+import app.sightline.core.geo.sample3dSightline
+import app.sightline.core.geo.signedDeltaDegrees
+import app.sightline.core.geo.sightlineEnu
+import app.sightline.core.geo.turnGuidance
+import app.sightline.core.geo.unproject
+import app.sightline.core.search.FuzzySearch
+import app.sightline.core.search.IndexedPlace
+import app.sightline.core.search.PlaceKind
+import app.sightline.core.share.GpxCodec
+import app.sightline.core.share.GpxWaypoint
+import app.sightline.core.share.ShareParser
+import app.sightline.net.AppUpdater
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+
+class SightlineCoreTests {
+
+    @Test
+    fun illikkalToHomeGeodesicMatchesReality() {
+        val geo = inverseGeodesic(
+            LatLon(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON),
+            LatLon(Canon.HOME_LAT, Canon.HOME_LON),
+        )
+        assertEquals(20_600.0, geo.distanceM, 500.0)
+        assertEquals(194.0, geo.bearingDeg, 2.0)
+
+        val roundTrip = directGeodesic(LatLon(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON), geo.bearingDeg, geo.distanceM)
+        assertEquals(Canon.HOME_LAT, roundTrip.latitude, 1e-4)
+        assertEquals(Canon.HOME_LON, roundTrip.longitude, 1e-4)
+    }
+
+    @Test
+    fun egm96GeoidCorrectionIsAccurateInKerala() {
+        val keralaN = Canon.geoidUndulationM(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON)
+        assertTrue("Expected Kerala geoid low around -90m, got $keralaN", keralaN in -110.0..-70.0)
+        val msl = Canon.wgs84ToMsl(840.0, Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON)
+        assertTrue("MSL should be higher than WGS84 in Kerala, got $msl", msl > 910.0)
+    }
+
+    @Test
+    fun projectAndUnprojectRoundTripIncludingSteepPitch() {
+        val poses = listOf(
+            CameraPose(202.0, -8.0, 0.0, 52.0),
+            CameraPose(45.0, 22.0, -15.0, 68.0),
+            CameraPose(359.5, 86.0, 5.0, 50.0), // near zenith (gimbal-lock safe!)
+        )
+        for (pose in poses) {
+            val basis = basisFromPose(pose)
+            val w = 1080f
+            val h = 2400f
+            val targetBearing = (pose.headingDeg + 7.5) % 360.0
+            val targetElev = (pose.pitchDeg - 4.0).coerceIn(-85.0, 85.0)
+            val enu = sightlineEnu(targetBearing, targetElev, 15_000.0)
+            val hit = projectEnu(enu, basis, w, h)
+            assertTrue("Expected onScreen for pose $pose", hit.onScreen)
+            val (bOut, eOut) = unproject(hit.x, hit.y, w, h, basis)
+            assertEquals(0.0, signedDeltaDegrees(targetBearing, bOut), 0.15)
+            assertEquals(targetElev, eOut, 0.15)
+        }
+    }
+
+    @Test
+    fun cameraFovAccountsForFillCenterCropAndUltrawide() {
+        // 4:3 sensor (6.0mm x 4.5mm), 4.5mm focal length
+        // Portrait 20:9 screen crops horizontal width relative to 4:3!
+        val portrait20x9 = computeDisplayedHorizontalFovDeg(4.5, 6.0, 4.5, 1080f, 2400f, 1.0)
+        val portrait4x3 = computeDisplayedHorizontalFovDeg(4.5, 6.0, 4.5, 1200f, 1600f, 1.0)
+        assertTrue("20:9 portrait should have narrower HFOV ($portrait20x9) than 4:3 ($portrait4x3)", portrait20x9 < portrait4x3 - 10.0)
+
+        val ultrawide = computeDisplayedHorizontalFovDeg(4.5, 6.0, 4.5, 1080f, 2400f, 0.5)
+        val tele2x = computeDisplayedHorizontalFovDeg(4.5, 6.0, 4.5, 1080f, 2400f, 2.0)
+        assertTrue("0.5x ultrawide ($ultrawide) must be wider than 1x ($portrait20x9)", ultrawide > portrait20x9 + 15.0)
+        assertTrue("2x tele ($tele2x) must be narrower than 1x ($portrait20x9)", tele2x < portrait20x9 - 10.0)
+    }
+
+    @Test
+    fun quaternionSlerpAndMatrixRoundTrip() {
+        val q1 = Quat.fromAxisAngle(Vec3(0.0, 0.0, 1.0), 10.0)
+        val q2 = Quat.fromAxisAngle(Vec3(0.0, 0.0, 1.0), 50.0)
+        val mid = q1.slerp(q2, 0.5)
+        assertEquals(20.0, q1.angularDistanceDeg(mid), 0.1)
+        assertEquals(20.0, mid.angularDistanceDeg(q2), 0.1)
+        val reconstructed = Quat.fromRotationMatrix(mid.toRotationMatrix())
+        assertEquals(0.0, mid.angularDistanceDeg(reconstructed), 0.05)
+    }
+
+    @Test
+    fun demSetFallsThroughOnVoidToCoarserTile() {
+        val voidData = ShortArray(4) { DemTile.VOID.toShort() }
+        val coarseData = ShortArray(4) { 750 }
+        val fineTile = DemTile(2, 2, 9.0, 76.0, 0.01, 0.01, voidData, "30m")
+        val coarseTile = DemTile(2, 2, 8.5, 75.5, 1.0, 1.0, coarseData, "90m")
+        val set = DemSet(listOf(fineTile, coarseTile))
+        val sampled = set.sample(9.005, 76.005)
+        assertNotNull("DemSet must fall back from VOID fine tile to coarse tile!", sampled)
+        assertEquals(750.0, sampled!!, 0.1)
+    }
+
+    @Test
+    fun bundledCentralKeralaSldemParsesAndSamplesCleanly() {
+        val sldem = File("src/main/assets/dem/central_kerala.sldem")
+        if (!sldem.exists()) return
+        val dem = sldem.inputStream().use { DemSet.fromSldemStream(it) }
+        assertEquals(2, dem.sldemTileCount())
+        val vagamon = dem.sample(Canon.VAGAMON_LAT, Canon.VAGAMON_LON)
+        assertNotNull(vagamon)
+        assertTrue("Vagamon elevation should be high (>800m or valid SRTM), got $vagamon", vagamon!! > 50.0)
+        val home = dem.sample(Canon.HOME_LAT, Canon.HOME_LON)
+        assertNotNull(home)
+    }
+
+    @Test
+    fun raycastHitsDistantRidgeInsteadOfImmediateGround() {
+        // Synthetic DEM: observer stands on 500m plateau, ridge rises to 900m at 3000m north!
+        val syntheticDem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double): Double {
+                val d = inverseGeodesic(LatLon(10.0, 76.0), LatLon(latitude, longitude)).distanceM
+                return when {
+                    d < 100.0 -> 500.0
+                    d < 2000.0 -> 450.0
+                    d < 3500.0 -> 450.0 + ((d - 2000.0) / 1500.0) * 550.0
+                    else -> 1000.0
+                }
+            }
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Synthetic"
+        }
+
+        val obs = LatLonHeight(10.0, 76.0, 501.5)
+        // Aim up at +6 degrees north -> should hit the distant 3000m slope, NOT 5m in front!
+        val hit = raycastTerrain(obs, bearingDeg = 0.0, elevationDeg = 6.0, dem = syntheticDem)
+        assertNotNull("Expected raycast hit on distant mountain", hit)
+        assertTrue("Hit distance should be > 2000m, got ${hit!!.distanceM}", hit.distanceM > 2000.0)
+        assertTrue("Hit elevation should be > 750m, got ${hit.point.elevationM}", hit.point.elevationM > 750.0)
+    }
+
+    @Test
+    fun losDetectsBlockingRidgeAndCalculatesLiftBoost() {
+        // Blocking ridge of 700m halfway between observer (500m) and target (500m) 10km north
+        val ridgeDem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double): Double {
+                val d = inverseGeodesic(LatLon(10.0, 76.0), LatLon(latitude, longitude)).distanceM
+                return if (d in 4500.0..5500.0) 700.0 else 500.0
+            }
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Ridge"
+        }
+
+        val obs = LatLonHeight(10.0, 76.0, 501.5)
+        val targetLl = directGeodesic(obs.latLon, 0.0, 10_000.0)
+        val target = LatLonHeight(targetLl.latitude, targetLl.longitude, 500.0)
+        val los = analyzeLos(obs, target, ridgeDem)
+        assertTrue("Target should be hidden behind 700m ridge", los.isHidden)
+        assertNotNull(los.occluderDistanceM)
+        assertTrue("Required lift boost must be > 350m to see over 200m ridge at midpoint, got ${los.requiredBoostToSeeM}", los.requiredBoostToSeeM > 350.0)
+
+        val dots = sample3dSightline(obs, target, los, steps = 30)
+        assertTrue(dots.any { !it.isHidden })
+        assertTrue(dots.any { it.isHidden })
+    }
+
+    @Test
+    fun panoramaAndEphemerisProduceValidDataAndSvg() {
+        val dem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double) = 600.0
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Flat600"
+        }
+        val obs = LatLonHeight(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, 650.0)
+        val pano = PanoramaEngine.compute(obs, dem, azimuthCount = 180)
+        assertTrue(pano.hasTerrain)
+        val svg = pano.toSvg("Test Viewpoint", emptyList())
+        assertTrue(svg.contains("<svg"))
+        assertTrue(svg.contains("Sightline 360° Panorama"))
+
+        val summary = Ephemeris.computeDaySummary(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, 1_766_480_000_000L, pano)
+        assertTrue(summary.sunArc.size >= 90)
+        assertNotNull(summary.ridgeSunriseMillis)
+        assertNotNull(summary.ridgeSunsetMillis)
+        assertTrue(summary.moonNow.illuminationPercent in 0..100)
+    }
+
+    @Test
+    fun fuzzySearchHandlesPhoneticVariantsAndHome() {
+        val places = listOf(
+            IndexedPlace("1", "Pezhathamavu", "Home · Kanjirappally", Canon.HOME_LAT, Canon.HOME_LON, 132.0, PlaceKind.HOME, isHome = true),
+            IndexedPlace("2", "Pezhakkappilly", "Village · Muvattupuzha", 10.019, 76.561, 45.0, PlaceKind.PLACE),
+            IndexedPlace("3", "Illikkal Kallu", "Peak · Kottayam", Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, 1036.0, PlaceKind.PEAK),
+        )
+        // Spelling variant "Pezhathumavu" (u instead of a) must match "Pezhathamavu" #1!
+        val hits = FuzzySearch.search("Pezhathumavu", places, LatLon(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON))
+        assertTrue(hits.isNotEmpty())
+        assertEquals("Pezhathamavu", hits.first().place.name)
+
+        // Searching "home" finds the Home pin!
+        val homeHits = FuzzySearch.search("home", places, LatLon(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON))
+        assertEquals("Pezhathamavu", homeHits.first().place.name)
+    }
+
+    @Test
+    fun shareParserAndGpxAndUpdaterSemverWork() {
+        val p1 = ShareParser.parse("https://www.google.com/maps/place/Illikkal+Kallu/@9.75121,76.8211,15z")
+        assertNotNull(p1)
+        assertEquals(9.75121, p1!!.latitude!!, 1e-5)
+        assertEquals(76.8211, p1.longitude!!, 1e-5)
+        assertEquals("Illikkal Kallu", p1.label)
+
+        val p2 = ShareParser.parse("9.57103, 76.7756")
+        assertNotNull(p2)
+        assertEquals(9.57103, p2!!.latitude!!, 1e-5)
+
+        val gpx = GpxCodec.exportGpx(listOf(GpxWaypoint("Pezhathamavu", 9.57103, 76.7756, 132.0, "Home", "HOME")))
+        val parsed = GpxCodec.importGpx(gpx)
+        assertEquals(1, parsed.size)
+        assertEquals("Pezhathamavu", parsed[0].name)
+        assertEquals(132.0, parsed[0].elevationM!!, 0.2)
+
+        assertTrue(AppUpdater.compareSemver("2.0.1", "2.0.0") > 0)
+        assertTrue(AppUpdater.compareSemver("2.1.0", "2.0.9") > 0)
+        assertEquals(0, AppUpdater.compareSemver("2.0.0", "2.0.0"))
+        assertTrue(AppUpdater.compareSemver("1.0.2", "2.0.0") < 0)
+
+        val mockJson = """
+            [
+              {"tag_name":"tailspin-v1.5.0","name":"Tailspin","draft":false,"body":"","html_url":"https://x","assets":[{"name":"Tailspin.apk","browser_download_url":"https://x/t.apk","size":100}]},
+              {"tag_name":"sightline-v2.1.0","name":"Sightline 2.1.0","draft":false,"body":"SHA-256: `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`","html_url":"https://x","assets":[{"name":"Sightline-v2.1.0.apk","browser_download_url":"https://x/s.apk","size":5000}]}
+            ]
+        """.trimIndent()
+        val rel = AppUpdater.findLatestSightlineRelease(mockJson)
+        assertNotNull(rel)
+        assertEquals("2.1.0", rel!!.versionName)
+        assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", rel.expectedSha256)
+    }
+
+    @Test
+    fun terrariumRgbDecodingMatchesSpec() {
+        // Sea level = 0 m -> 32768 = 128 * 256 -> R=128, G=0, B=0
+        assertEquals(0f, TerrariumTile.decodeRgb(128, 0, 0), 0.01f)
+        // 1000 m -> 33768 -> R=131, G=232, B=0
+        assertEquals(1000f, TerrariumTile.decodeRgb(131, 232, 0), 0.01f)
+    }
+}

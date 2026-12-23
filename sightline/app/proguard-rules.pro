@@ -1,0 +1,3 @@
+-keep class app.sightline.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

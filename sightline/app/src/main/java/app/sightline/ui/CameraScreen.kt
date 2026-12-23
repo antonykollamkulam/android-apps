@@ -1,0 +1,1353 @@
+package app.sightline.ui
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.net.Uri
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.FilterCenterFocus
+import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Navigation
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.sightline.core.geo.LatLon
+import app.sightline.core.geo.ScreenEdge
+import app.sightline.core.geo.apparentElevationDeg
+import app.sightline.core.geo.computeDisplayedHorizontalFovDeg
+import app.sightline.core.geo.edgeAnchor
+import app.sightline.core.geo.formatBearing
+import app.sightline.core.geo.formatDistance
+import app.sightline.core.geo.formatMeters
+import app.sightline.core.geo.inverseGeodesic
+import app.sightline.core.geo.occlusionPhrase
+import app.sightline.core.geo.projectDirection
+import app.sightline.core.geo.projectEnu
+import app.sightline.core.geo.signedDeltaDegrees
+import app.sightline.core.geo.turnGuidance
+import app.sightline.core.search.PlaceKind
+import app.sightline.ui.components.CompassTape
+import app.sightline.ui.components.ViewshedMiniRadar
+import app.sightline.ui.theme.LocalSightlinePalette
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+private data class PlacedLabel(
+    val landmark: VisibleLandmark,
+    val anchorX: Float,
+    val anchorY: Float,
+    val boxLeft: Float,
+    val boxTop: Float,
+    val boxWidth: Float,
+    val boxHeight: Float,
+)
+
+@Composable
+fun CameraScreen(
+    state: UiState,
+    vm: SightlineViewModel,
+    onLaunchVoiceSearch: () -> Unit,
+    onPickPhotoForId: () -> Unit,
+) {
+    val context = LocalContext.current
+    val palette = LocalSightlinePalette.current
+    val density = LocalDensity.current
+    val previewRef = remember { mutableStateOf<PreviewView?>(null) }
+
+    val latestState by rememberUpdatedState(state)
+
+    // Compute live projection for active target
+    val target = state.target
+    val targetGeo = remember(target, state.observer) {
+        target?.let { inverseGeodesic(state.observer.latLon, LatLon(it.place.latitude, it.place.longitude)) }
+    }
+    val targetApparentElev = remember(target, targetGeo, state.observer) {
+        if (target != null && targetGeo != null) {
+            apparentElevationDeg(state.observer.effectiveEyeM, target.elevationM, targetGeo.distanceM)
+        } else null
+    }
+    val targetHit = if (targetGeo != null && targetApparentElev != null) {
+        projectDirection(targetGeo.bearingDeg, targetApparentElev, state.pose.basis, state.viewportW, state.viewportH, targetGeo.distanceM)
+    } else null
+
+    val homeBearing = remember(state.homePin, state.observer) {
+        state.homePin?.let { inverseGeodesic(state.observer.latLon, LatLon(it.latitude, it.longitude)).bearingDeg }
+    }
+
+    // Compute anti-overlap screen labels for simultaneous PeakFinder discovery!
+    val placedLabels = remember(
+        state.visibleLandmarks,
+        state.pose,
+        state.viewportW,
+        state.viewportH,
+        state.settings.showAllPeakLabels,
+        state.telescopeMode,
+        state.target?.place?.id,
+    ) {
+        if (!state.settings.showAllPeakLabels || state.viewportW < 100f) return@remember emptyList()
+        val maxLabels = if (state.telescopeMode) 18 else 11
+        val out = ArrayList<PlacedLabel>(maxLabels)
+        val rects = ArrayList<Rect>(maxLabels)
+        val labelW = with(density) { 126.dp.toPx() }
+        val labelH = with(density) { 38.dp.toPx() }
+        val topSafe = state.viewportH * 0.16f
+        val bottomSafe = state.viewportH * 0.74f
+
+        for (lm in state.visibleLandmarks) {
+            if (out.size >= maxLabels) break
+            // Avoid duplicating the active target card
+            if (lm.place.id == state.target?.place?.id) continue
+            // Show visible landmarks + always show Home & favorite pins!
+            if (!lm.isVisible && !lm.place.isHome && !lm.place.isFavorite) continue
+
+            val hit = projectDirection(lm.bearingDeg, lm.apparentElevationDeg, state.pose.basis, state.viewportW, state.viewportH, lm.distanceM)
+            if (!hit.onScreen || hit.depthM <= 0.4) continue
+            if (hit.y < topSafe || hit.y > bottomSafe) continue
+
+            val left = (hit.x - labelW / 2f).coerceIn(12f, state.viewportW - labelW - 12f)
+            var top = (hit.y - labelH - 42f).coerceAtLeast(topSafe)
+            var rect = Rect(left, top, left + labelW, top + labelH)
+
+            var tries = 0
+            while (rects.any { it.overlaps(rect) } && tries < 3) {
+                top -= (labelH + 8f)
+                rect = Rect(left, top, left + labelW, top + labelH)
+                tries++
+            }
+            if (top < topSafe * 0.8f || rects.any { it.overlaps(rect) }) continue
+
+            rects += rect
+            out += PlacedLabel(lm, hit.x, hit.y, left, top, labelW, labelH)
+        }
+        out
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { sz -> vm.setViewport(sz.width.toFloat(), sz.height.toFloat()) }
+    ) {
+        // 1. BACKGROUND: Live CameraX Preview OR Demo Backdrop OR Pure PeakFinder Sky
+        val purePanorama = state.settings.panoramaBlend >= 0.98f || (!state.showCamera && !state.demoMode)
+        if (!purePanorama) {
+            if (state.showCamera && !state.demoMode) {
+                LiveCameraPreview(
+                    zoomRatio = state.zoomRatio.toFloat(),
+                    viewportW = state.viewportW,
+                    viewportH = state.viewportH,
+                    onFovMeasured = vm::onCameraFovMeasured,
+                    onZoomRange = vm::setZoomRange,
+                    onPreviewView = { previewRef.value = it },
+                )
+            } else {
+                DemoBackdropImage(state.backdropAsset, state.zoomRatio.toFloat())
+            }
+        }
+
+        // 2. PEAKFINDER PANORAMA + SUN/MOON ARCS + 3D SIGHTLINE + GESTURE SURFACE
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val downPos = down.position
+                        var moved = 0f
+                        var wasMultiTouch = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val active = event.changes.filter { it.pressed }
+                            if (active.isEmpty()) break
+                            if (active.size >= 2) {
+                                wasMultiTouch = true
+                                val zoom = event.calculateZoom()
+                                if (abs(zoom - 1f) > 0.005f) {
+                                    vm.pinchZoomBy(zoom.toDouble())
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } else {
+                                val pan = event.calculatePan()
+                                moved += hypot(pan.x, pan.y)
+                                val cur = latestState
+                                if (moved > 10f && (cur.horizonAlignMode || cur.touchPanMode)) {
+                                    val degPerPx = cur.horizontalFovDeg / cur.viewportW.coerceAtLeast(320f)
+                                    val dHeading = -pan.x * degPerPx
+                                    val dPitch = pan.y * degPerPx
+                                    if (cur.horizonAlignMode) {
+                                        vm.nudgeHorizonAlign(dHeading, dPitch)
+                                    } else {
+                                        vm.panManually(dHeading, dPitch)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                        if (!wasMultiTouch && moved < 16f) {
+                            val cur = latestState
+                            if (!cur.horizonAlignMode && cur.sheet == Sheet.None) {
+                                vm.inspectAtScreenPoint(downPos.x, downPos.y)
+                            }
+                        }
+                    }
+                }
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val blend = if (purePanorama) 1f else state.settings.panoramaBlend
+
+                // Pure / blended PeakFinder atmospheric sky backdrop
+                if (blend > 0.02f) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                palette.skyTop.copy(alpha = blend),
+                                palette.skyBottom.copy(alpha = blend * 0.92f),
+                            )
+                        )
+                    )
+                }
+
+                // 2A. 5-LAYER PEAKFINDER MOUNTAIN SILHOUETTES & RIDGE WIREFRAME
+                val pano = state.panorama
+                if (pano != null && pano.hasTerrain && (state.settings.showRidgeWireframe || blend > 0.1f || state.horizonAlignMode)) {
+                    val fillAlpha = (blend * 0.88f).coerceIn(0f, 0.92f)
+                    val strokeAlpha = if (state.horizonAlignMode) 0.95f else (0.55f + blend * 0.4f).coerceIn(0.45f, 0.98f)
+                    val strokeW = if (state.horizonAlignMode) 3.2f else 2.0f
+
+                    for (b in pano.bandElevationsDeg.indices) {
+                        val band = pano.bandElevationsDeg[b]
+                        val ridgePath = Path()
+                        val fillPath = Path()
+                        var started = false
+                        var firstX = 0f
+                        var lastX = 0f
+
+                        for (i in 0 until pano.azimuthCount) {
+                            val az = i * pano.stepDeg
+                            if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) continue
+                            val el = band[i]
+                            if (el.isNaN()) continue
+                            val hit = projectDirection(az, el.toDouble(), state.pose.basis, w, h)
+                            if (hit.depthM <= 0.4) continue
+                            if (!started) {
+                                ridgePath.moveTo(hit.x, hit.y)
+                                fillPath.moveTo(hit.x, h)
+                                fillPath.lineTo(hit.x, hit.y)
+                                firstX = hit.x
+                                started = true
+                            } else {
+                                ridgePath.lineTo(hit.x, hit.y)
+                                fillPath.lineTo(hit.x, hit.y)
+                            }
+                            lastX = hit.x
+                        }
+
+                        if (started) {
+                            if (fillAlpha > 0.03f) {
+                                fillPath.lineTo(lastX, h)
+                                fillPath.lineTo(firstX, h)
+                                fillPath.close()
+                                drawPath(fillPath, palette.ridgeFills[b].copy(alpha = fillAlpha))
+                            }
+                            val strokeCol = if (state.horizonAlignMode) palette.sunGold else palette.ridgeStrokes[b]
+                            drawPath(ridgePath, strokeCol.copy(alpha = strokeAlpha), style = Stroke(strokeW))
+                        }
+                    }
+                }
+
+                // 2B. OPTIONAL 0° HORIZON LEVEL & DISTANCE RANGE GRID
+                if (state.settings.showRangeRings || state.telescopeMode) {
+                    val horizonPath = Path()
+                    var started = false
+                    for (step in -45..45 step 3) {
+                        val az = state.pose.headingDeg + step
+                        val hit = projectDirection(az, 0.0, state.pose.basis, w, h)
+                        if (hit.depthM > 0.4) {
+                            if (!started) { horizonPath.moveTo(hit.x, hit.y); started = true }
+                            else horizonPath.lineTo(hit.x, hit.y)
+                        }
+                    }
+                    if (started) {
+                        drawPath(
+                            horizonPath,
+                            palette.textSecondary.copy(alpha = 0.45f),
+                            style = Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))),
+                        )
+                    }
+                }
+
+                // 2C. LIVE 3D SUN & MOON ORBITAL ARCS
+                val celestial = state.celestial
+                if (celestial != null && state.settings.showSunMoonArcs) {
+                    // Sun 24h arc
+                    val sunPath = Path()
+                    var sunStarted = false
+                    for (pt in celestial.sunArc) {
+                        if (pt.elevationDeg < -3.0) { sunStarted = false; continue }
+                        val hit = projectDirection(pt.azimuthDeg, pt.elevationDeg, state.pose.basis, w, h)
+                        if (hit.depthM > 0.4 && hit.x in -150f..(w + 150f) && hit.y in -150f..(h + 150f)) {
+                            if (!sunStarted) { sunPath.moveTo(hit.x, hit.y); sunStarted = true }
+                            else sunPath.lineTo(hit.x, hit.y)
+                        } else {
+                            sunStarted = false
+                        }
+                    }
+                    drawPath(
+                        sunPath,
+                        palette.sunGold.copy(alpha = 0.65f),
+                        style = Stroke(2.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
+                    )
+
+                    // Current Sun disc
+                    if (celestial.sunNow.elevationDeg > -4.0) {
+                        val sHit = projectDirection(celestial.sunNow.azimuthDeg, celestial.sunNow.elevationDeg, state.pose.basis, w, h)
+                        if (sHit.onScreen) {
+                            drawCircle(palette.sunGold.copy(alpha = 0.25f), 28f, Offset(sHit.x, sHit.y))
+                            drawCircle(palette.sunGold, 13f, Offset(sHit.x, sHit.y))
+                            drawCircle(Color.White, 7f, Offset(sHit.x, sHit.y))
+                        }
+                    }
+
+                    // Current Moon disc
+                    if (celestial.moonNow.elevationDeg > -4.0) {
+                        val mHit = projectDirection(celestial.moonNow.azimuthDeg, celestial.moonNow.elevationDeg, state.pose.basis, w, h)
+                        if (mHit.onScreen) {
+                            drawCircle(palette.moonSilver.copy(alpha = 0.22f), 22f, Offset(mHit.x, mHit.y))
+                            drawCircle(palette.moonSilver, 10f, Offset(mHit.x, mHit.y))
+                        }
+                    }
+                }
+
+                // 2D. LEADER STEMS FOR SIMULTANEOUS PEAKFINDER LABELS
+                for (pl in placedLabels) {
+                    val stemColor = if (pl.landmark.place.isHome) palette.success else palette.accentBright.copy(alpha = 0.8f)
+                    drawLine(
+                        color = stemColor,
+                        start = Offset(pl.anchorX, pl.anchorY),
+                        end = Offset(pl.boxLeft + pl.boxWidth / 2f, pl.boxTop + pl.boxHeight),
+                        strokeWidth = 1.8f,
+                    )
+                    drawCircle(stemColor, 4.5f, Offset(pl.anchorX, pl.anchorY))
+                    drawCircle(Color.White, 2f, Offset(pl.anchorX, pl.anchorY))
+                }
+
+                // 2E. TRUE 3D PERSPECTIVE TARGET SIGHTLINE (FIXED FROM v1.0.2!)
+                if (target != null && targetHit != null && targetHit.onScreen && targetHit.depthM > 0.4) {
+                    val topClear = h * 0.13f
+                    for (sample in target.sightline3D) {
+                        val pt = projectEnu(sample.enu, state.pose.basis, w, h)
+                        if (!pt.onScreen || pt.y < topClear) continue
+                        val radius = (6.5f - (sample.distanceM / (target.los?.distanceM ?: 20_000.0)).toFloat() * 2f).coerceIn(3.5f, 6.8f)
+                        if (sample.isHidden) {
+                            drawCircle(Color(0x661C2434), radius, Offset(pt.x, pt.y))
+                            drawCircle(palette.warning, radius, Offset(pt.x, pt.y), style = Stroke(1.8f))
+                        } else {
+                            drawCircle(palette.accent, radius, Offset(pt.x, pt.y))
+                            drawCircle(Color.White.copy(alpha = 0.9f), radius, Offset(pt.x, pt.y), style = Stroke(1.2f))
+                        }
+                    }
+
+                    // Target Lock Reticle
+                    val c = Offset(targetHit.x, targetHit.y)
+                    val ringCol = if (target.los?.isHidden == true) palette.warning else palette.accentBright
+                    drawCircle(ringCol.copy(alpha = 0.22f), 28f, c)
+                    drawCircle(ringCol, 22f, c, style = Stroke(2.2f))
+                    drawCircle(palette.accent, 6.5f, c)
+                    drawCircle(Color.White, 6.5f, c, style = Stroke(2f))
+                }
+
+                // 2F. DIGITAL TELESCOPE / BINOCULAR RETICLE
+                if (state.telescopeMode) {
+                    val c = Offset(w / 2f, h / 2f)
+                    val r = minOf(w, h) * 0.24f
+                    drawCircle(palette.accentBright.copy(alpha = 0.75f), r, c, style = Stroke(2f))
+                    drawLine(palette.accentBright.copy(alpha = 0.7f), Offset(c.x - r - 18f, c.y), Offset(c.x - 16f, c.y), 1.8f)
+                    drawLine(palette.accentBright.copy(alpha = 0.7f), Offset(c.x + 16f, c.y), Offset(c.x + r + 18f, c.y), 1.8f)
+                    drawLine(palette.accentBright.copy(alpha = 0.7f), Offset(c.x, c.y - r - 18f), Offset(c.x, c.y - 16f), 1.8f)
+                    drawLine(palette.accentBright.copy(alpha = 0.7f), Offset(c.x, c.y + 16f), Offset(c.x, c.y + r + 18f), 1.8f)
+                    drawCircle(palette.accentBright, 3f, c)
+                }
+
+                // 2G. Subtle top/bottom vignette for HUD legibility when camera is active
+                if (blend < 0.8f) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.42f),
+                            0.18f to Color.Transparent,
+                            0.68f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.52f),
+                        )
+                    )
+                }
+            }
+
+            // 2H. CLICKABLE SIMULTANEOUS PEAKFINDER LABELS
+            for (pl in placedLabels) {
+                val lm = pl.landmark
+                val badgeAccent = when {
+                    lm.place.isHome -> palette.success
+                    lm.place.kind == PlaceKind.PEAK -> palette.accentBright
+                    else -> palette.textSecondary
+                }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(pl.boxLeft.roundToInt(), pl.boxTop.roundToInt()) }
+                        .widthIn(min = 96.dp, max = 148.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, badgeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .clickable { vm.selectTarget(lm.place) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = lm.place.name,
+                            color = palette.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${formatDistance(lm.distanceM, state.settings.useImperial)} · ${formatMeters(lm.place.elevationM ?: 0.0, state.settings.useImperial)}",
+                            color = badgeAccent,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // 2I. FLOATING ON-SCREEN TARGET CALLOUT TAG
+            if (target != null && targetHit != null && targetHit.onScreen && targetGeo != null) {
+                val hidden = target.los?.isHidden == true
+                val tagX = (targetHit.x - 120f).coerceIn(16f, (state.viewportW - 340f).coerceAtLeast(16f))
+                val tagY = (targetHit.y - 128f).coerceIn(state.viewportH * 0.14f, state.viewportH * 0.64f)
+                Row(
+                    modifier = Modifier
+                        .offset { IntOffset(tagX.roundToInt(), tagY.roundToInt()) }
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.2.dp, if (hidden) palette.warning else palette.accent, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (target.place.isHome) Icons.Outlined.Home else Icons.Outlined.Terrain,
+                        contentDescription = null,
+                        tint = if (target.place.isHome) palette.success else palette.accentBright,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Column {
+                        Text(
+                            text = target.place.name,
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (hidden) "Behind ridge" else "In view",
+                                color = if (hidden) palette.warning else palette.success,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = " · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
+                                color = palette.textSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. TOP COCKPIT HUD: Compass Tape + Status Pills + 1-Tap "Find Home"
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            CompassTape(
+                headingDeg = state.pose.headingDeg,
+                accuracyDeg = state.pose.accuracyDeg,
+                level = state.pose.level,
+                magneticInterference = state.pose.magneticInterference,
+                gyroHold = state.gyroHold,
+                targetBearingDeg = targetGeo?.bearingDeg,
+                homeBearingDeg = homeBearing,
+                sunAzimuthDeg = state.celestial?.sunNow?.takeIf { it.elevationDeg > -3.0 }?.azimuthDeg,
+                moonAzimuthDeg = state.celestial?.moonNow?.takeIf { it.elevationDeg > -3.0 }?.azimuthDeg,
+                onClickStatus = { vm.openSheet(Sheet.Calibration) },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // GPS / Teleport pill -> opens Sensor Health Diagnostics
+                val gpsText = when {
+                    state.observer.isTeleported -> "Teleport: ${state.observer.teleportName ?: "Virtual"}"
+                    state.observer.gpsAccuracyM != null -> "GPS ±${state.observer.gpsAccuracyM.roundToInt()} m"
+                    else -> "GPS locating..."
+                }
+                StatusPill(
+                    text = gpsText,
+                    dotColor = if (state.observer.isTeleported) palette.warning else if (state.observer.hasRealGpsFix) palette.success else palette.warning,
+                    onClick = { vm.openSheet(Sheet.SensorHealth) },
+                )
+
+                // Altitude + Boost pill -> opens Fly / Altitude Boost
+                val altText = if (state.observer.altitudeBoostM > 1.0) {
+                    "${formatMeters(state.observer.effectiveEyeM, state.settings.useImperial)} (+${state.observer.altitudeBoostM.roundToInt()}m)"
+                } else {
+                    formatMeters(state.observer.groundM, state.settings.useImperial)
+                }
+                StatusPill(
+                    text = altText,
+                    icon = if (state.observer.altitudeBoostM > 1.0) Icons.Outlined.Flight else Icons.Outlined.Terrain,
+                    dotColor = if (state.observer.altitudeBoostM > 1.0) palette.accentBright else null,
+                    onClick = { vm.openSheet(Sheet.LayersAndFly) },
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                // 1-TAP "FIND HOME" BUTTON!
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (state.target?.place?.isHome == true) palette.success else palette.surfaceChip)
+                        .border(1.dp, palette.success.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .clickable { vm.aimAtHome() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Home,
+                        contentDescription = "Find Home",
+                        tint = if (state.target?.place?.isHome == true) Color.Black else palette.success,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = state.homePin?.name?.take(10) ?: "Home",
+                        color = if (state.target?.place?.isHome == true) Color.Black else palette.textPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            // Virtual Teleport / Altitude Boost quick exit bar
+            if (state.observer.isTeleported || state.observer.altitudeBoostM > 1.0) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.warning.copy(alpha = 0.22f))
+                        .border(1.dp, palette.warning.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                        .clickable { vm.returnToGpsLocation() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.GpsFixed, null, tint = palette.warning, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Virtual viewpoint active · Tap to return to live GPS",
+                        color = palette.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            // Magnetic interference live alert!
+            if (state.pose.magneticInterference && !state.gyroHold && !state.touchPanMode) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.danger.copy(alpha = 0.25f))
+                        .border(1.dp, palette.danger, RoundedCornerShape(12.dp))
+                        .clickable { vm.setGyroHold(true) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Magnetic interference (${state.pose.magneticFieldUt?.roundToInt()} µT) · Tap to lock with Gyro",
+                        color = palette.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        // 4. LEFT MINI VIEWSHED RADAR (Tap to open full-screen Viewshed Map!)
+        if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None) {
+            ViewshedMiniRadar(
+                headingDeg = state.pose.headingDeg,
+                fovDeg = state.horizontalFovDeg,
+                panorama = state.panorama,
+                landmarks = state.visibleLandmarks,
+                targetBearingDeg = targetGeo?.bearingDeg,
+                onClick = { vm.navigate(Route.Map) },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 12.dp, top = 128.dp),
+            )
+        }
+
+        // 5. RIGHT FLOATING QUICK-DOCK
+        if (!state.horizonAlignMode && state.sheet == Sheet.None) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    DockButton(Icons.Outlined.Layers, "Layers & Fly", active = state.settings.panoramaBlend > 0.5f) {
+                        vm.openSheet(Sheet.LayersAndFly)
+                    }
+                    DockButton(Icons.Outlined.FilterCenterFocus, "Telescope", active = state.telescopeMode) {
+                        vm.toggleTelescopeMode()
+                    }
+                    DockButton(Icons.Outlined.Terrain, "Visible Peaks") {
+                        vm.openSheet(Sheet.VisiblePeaks)
+                    }
+                    DockButton(Icons.Outlined.WbSunny, "Sun & Moon", active = state.timeOffsetMinutes != 0 || state.dateOffsetDays != 0) {
+                        vm.openSheet(Sheet.SunMoon)
+                    }
+                    DockButton(Icons.Outlined.Explore, "Calibrate", active = state.gyroHold) {
+                        vm.openSheet(Sheet.Calibration)
+                    }
+                    DockButton(Icons.Outlined.TouchApp, "Touch Pan", active = state.touchPanMode) {
+                        vm.toggleTouchPanMode()
+                    }
+                    DockButton(Icons.Outlined.CameraAlt, "Snapshot") {
+                        val bg = if (!purePanorama && state.showCamera && !state.demoMode) {
+                            runCatching { previewRef.value?.bitmap }.getOrNull()
+                        } else null
+                        val file = SnapshotExporter.renderPostcard(
+                            context = context,
+                            background = bg,
+                            width = state.viewportW.roundToInt(),
+                            height = state.viewportH.roundToInt(),
+                            basis = state.pose.basis,
+                            headingDeg = state.pose.headingDeg,
+                            observerLat = state.observer.latitude,
+                            observerLon = state.observer.longitude,
+                            observerAltM = state.observer.effectiveEyeM,
+                            panorama = state.panorama,
+                            landmarks = state.visibleLandmarks,
+                            targetTitle = state.target?.place?.name,
+                            imperial = state.settings.useImperial,
+                        )
+                        SnapshotExporter.shareFile(context, file, "image/png", "Share Sightline Snapshot")
+                    }
+                    DockButton(Icons.Outlined.PhotoLibrary, "Photo Peak ID") {
+                        onPickPhotoForId()
+                    }
+                    DockButton(Icons.Outlined.Settings, "Settings") {
+                        vm.navigate(Route.Settings)
+                    }
+                }
+
+                // Zoom badge button (cycles 1x -> 2x -> 4x -> minZoom)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.surfaceChip)
+                        .border(1.dp, palette.border, RoundedCornerShape(50))
+                        .clickable {
+                            val next = when {
+                                state.zoomRatio < 0.9 -> 1.0
+                                state.zoomRatio < 1.8 -> minOf(2.0, state.maxZoom)
+                                state.zoomRatio < 3.5 -> minOf(4.0, state.maxZoom)
+                                else -> state.minZoom
+                            }
+                            vm.setZoom(next)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = if (state.zoomRatio < 1.0) String.format("%.1fx", state.zoomRatio) else "${state.zoomRatio.roundToInt()}x",
+                        color = palette.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // 6. DRAG-TO-ALIGN SKYLINE CALIBRATION BAR
+        if (state.horizonAlignMode) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surfaceSolid)
+                    .border(1.5.dp, palette.sunGold, RoundedCornerShape(22.dp))
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("DRAG-TO-ALIGN SKYLINE LOCK", color = palette.sunGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Slide the golden mountain outlines onto the real peaks.\nShift: ${String.format("%+.1f°", state.pendingAlignHeadingDelta)} heading · ${String.format("%+.1f°", state.pendingAlignPitchDelta)} pitch",
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = vm::cancelHorizonAlign, modifier = Modifier.weight(1f)) {
+                        Text("Cancel", color = palette.textPrimary)
+                    }
+                    Button(
+                        onClick = vm::commitHorizonAlign,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                    ) {
+                        Text("Lock Alignment", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 7. OFF-SCREEN TURN GUIDANCE CARD & EDGE DOCK ARROW
+        if (target != null && targetHit != null && !targetHit.onScreen && targetGeo != null && !state.horizonAlignMode && state.sheet == Sheet.None) {
+            val guidance = turnGuidance(state.pose.headingDeg, targetGeo.bearingDeg)
+            val anchor = edgeAnchor(targetHit, state.viewportW, state.viewportH, state.pose.headingDeg, targetGeo.bearingDeg)
+
+            // Center translucent turn card
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .widthIn(max = 285.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.surfaceGlass)
+                    .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                    .padding(horizontal = 22.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Navigation,
+                        contentDescription = null,
+                        tint = palette.accentBright,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .graphicsLayer { rotationZ = guidance.degrees.toFloat() },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = guidance.sentence,
+                    color = palette.textPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "to face ${target.place.name} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)} ${formatBearing(targetGeo.bearingDeg)}",
+                    color = palette.textSecondary,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (state.settings.hapticsEnabled) "You'll feel a double-tap when it locks in view" else "Follow arrow until sightline appears",
+                    color = palette.textTertiary,
+                    fontSize = 11.sp,
+                )
+            }
+
+            // Screen edge dock arrow
+            val edgeAlign = when (anchor.edge) {
+                ScreenEdge.LEFT -> Alignment.CenterStart
+                ScreenEdge.RIGHT -> Alignment.CenterEnd
+                ScreenEdge.TOP -> Alignment.TopCenter
+                ScreenEdge.BOTTOM -> Alignment.BottomCenter
+            }
+            Column(
+                modifier = Modifier
+                    .align(edgeAlign)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.surfaceGlass)
+                    .border(1.dp, palette.accent.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 9.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = if (target.place.isHome) Icons.Outlined.Home else Icons.Outlined.Terrain,
+                    contentDescription = null,
+                    tint = palette.accentBright,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = if (guidance.left) "<<" else ">>",
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${guidance.magnitude}°",
+                    color = palette.accentBright,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
+        // 8. BOTTOM TARGET CARD + SEARCH BAR DOCK
+        if (!state.horizonAlignMode && state.sheet == Sheet.None) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Active Target Detail Card (when on screen) OR compact guiding bar (when off screen)
+                if (target != null && targetGeo != null) {
+                    val onScreen = targetHit?.onScreen == true
+                    val isFav = state.pins.any {
+                        it.isFavorite && abs(it.latitude - target.place.latitude) < 0.001 && abs(it.longitude - target.place.longitude) < 0.001
+                    }
+                    if (onScreen) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(palette.surfaceGlass)
+                                .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                                .padding(14.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (target.place.isHome) palette.success else palette.accent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (target.place.isHome) Icons.Outlined.Home else Icons.Outlined.Terrain,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(target.place.name, color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(target.place.subtitle, color = palette.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceChip)
+                                        .clickable { vm.toggleTargetFavorite() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFav) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "Favorite",
+                                        tint = if (isFav) palette.sunGold else palette.textSecondary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceChip)
+                                        .clickable { vm.clearTarget() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Outlined.Close, "Clear target", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                MetricCol("DISTANCE", formatDistance(targetGeo.distanceM, state.settings.useImperial))
+                                MetricCol("BEARING", formatBearing(targetGeo.bearingDeg))
+                                MetricCol("ELEVATION", formatMeters(target.elevationM, state.settings.useImperial))
+                            }
+
+                            val los = target.los
+                            if (los != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (los.isHidden) palette.warning.copy(alpha = 0.16f) else palette.success.copy(alpha = 0.14f))
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = occlusionPhrase(los, state.settings.useImperial),
+                                        color = palette.textPrimary,
+                                        fontSize = 11.5.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (los.isHidden) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Lift Over",
+                                            color = palette.warning,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(palette.warning.copy(alpha = 0.22f))
+                                                .clickable { vm.liftOverBlockingRidge() }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Directions in Google Maps",
+                                    color = palette.accentBright,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable {
+                                        val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${target.place.latitude},${target.place.longitude}")
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    },
+                                )
+                                Text(
+                                    text = "Fly Here",
+                                    color = palette.success,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable {
+                                        vm.teleportTo(target.place.name, target.place.latitude, target.place.longitude)
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        // Compact off-screen guiding footer bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(palette.surfaceGlass)
+                                .border(1.dp, palette.border, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (target.place.isHome) palette.success else palette.accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (target.place.isHome) Icons.Outlined.Home else Icons.Outlined.Terrain,
+                                    null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(target.place.name, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Guiding · ${formatBearing(targetGeo.bearingDeg)} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
+                                    color = palette.textSecondary,
+                                    fontSize = 11.5.sp,
+                                )
+                            }
+                            Icon(
+                                Icons.Outlined.Close,
+                                "Clear",
+                                tint = palette.textSecondary,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable { vm.clearTarget() }
+                                    .padding(4.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Bottom Search Bar + Voice + Favorites + Map
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.border, RoundedCornerShape(28.dp))
+                        .clickable { vm.openSheet(Sheet.Search) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Search, null, tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "Search places, pins, peaks...",
+                        color = palette.textSecondary,
+                        fontSize = 14.5.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CircleIconBtn(Icons.Outlined.Mic, "Voice search", onLaunchVoiceSearch)
+                    Spacer(Modifier.width(6.dp))
+                    CircleIconBtn(Icons.Outlined.Map, "Viewshed Map") { vm.navigate(Route.Map) }
+                    Spacer(Modifier.width(6.dp))
+                    CircleIconBtn(Icons.Outlined.Star, "Pins & Peak Bagger") { vm.navigate(Route.Favorites) }
+                }
+            }
+        }
+
+        // 9. TRANSIENT TOAST BANNER
+        AnimatedVisibility(
+            visible = state.bannerMessage != null,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 124.dp, start = 20.dp, end = 20.dp),
+        ) {
+            state.bannerMessage?.let { msg ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.surfaceSolid)
+                        .border(1.dp, palette.accent, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Text(msg, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(
+    text: String,
+    icon: ImageVector? = null,
+    dotColor: Color? = null,
+    onClick: () -> Unit,
+) {
+    val palette = LocalSightlinePalette.current
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(palette.surfaceChip)
+            .border(1.dp, palette.border, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dotColor != null && icon == null) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+            Spacer(Modifier.width(6.dp))
+        }
+        if (icon != null) {
+            Icon(icon, null, tint = dotColor ?: palette.textSecondary, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(text, color = palette.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun DockButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalSightlinePalette.current
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(if (active) palette.accent else Color.Transparent)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) Color.White else palette.textPrimary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun CircleIconBtn(icon: ImageVector, contentDesc: String, onClick: () -> Unit) {
+    val palette = LocalSightlinePalette.current
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(palette.surfaceChip)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDesc, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun MetricCol(label: String, value: String) {
+    val palette = LocalSightlinePalette.current
+    Column {
+        Text(label, color = palette.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun DemoBackdropImage(assetName: String, zoomRatio: Float) {
+    val context = LocalContext.current
+    val bmp = remember(assetName) {
+        runCatching { context.assets.open("backdrop/$assetName").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val z = zoomRatio.coerceIn(1f, 8f)
+                    scaleX = z
+                    scaleY = z
+                },
+        )
+    } else {
+        Box(Modifier.fillMaxSize().background(Color(0xFF13202B)))
+    }
+}
+
+/**
+ * Hardened CameraX PreviewView:
+ * - Properly binds & unbinds on lifecycle/disposal (no stuck "bound" tag!)
+ * - Supports ultrawide zoom (< 1.0x) as well as telephoto!
+ * - Recomputes EXACT FILL_CENTER cropped horizontal FOV whenever viewport size or zoom changes!
+ */
+@Composable
+private fun LiveCameraPreview(
+    zoomRatio: Float,
+    viewportW: Float,
+    viewportH: Float,
+    onFovMeasured: (Double) -> Unit,
+    onZoomRange: (Double, Double) -> Unit,
+    onPreviewView: (PreviewView) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var sensorFocalMm by remember { mutableStateOf(4.5) }
+    var sensorWidthMm by remember { mutableStateOf(6.17) }
+    var sensorHeightMm by remember { mutableStateOf(4.55) }
+
+    LaunchedEffect(zoomRatio, boundCamera, viewportW, viewportH, sensorFocalMm, sensorWidthMm, sensorHeightMm) {
+        val cam = boundCamera
+        if (cam != null) {
+            val zState = cam.cameraInfo.zoomState.value
+            val minZ = zState?.minZoomRatio ?: 1f
+            val maxZ = zState?.maxZoomRatio ?: 8f
+            val safeZoom = zoomRatio.coerceIn(minZ, maxZ)
+            runCatching { cam.cameraControl.setZoomRatio(safeZoom) }
+            val fov = computeDisplayedHorizontalFovDeg(
+                focalLengthMm = sensorFocalMm,
+                sensorWidthMm = sensorWidthMm,
+                sensorHeightMm = sensorHeightMm,
+                viewWidthPx = viewportW,
+                viewHeightPx = viewportH,
+                zoomRatio = safeZoom.toDouble(),
+            )
+            onFovMeasured(fov)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        onDispose {
+            runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }
+            boundCamera = null
+        }
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            PreviewView(ctx).apply {
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+                onPreviewView(this)
+                val future = ProcessCameraProvider.getInstance(ctx)
+                future.addListener({
+                    runCatching {
+                        val provider = future.get()
+                        val preview = Preview.Builder().build().also { it.surfaceProvider = surfaceProvider }
+                        provider.unbindAll()
+                        val cam = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                        boundCamera = cam
+                        cam.cameraInfo.zoomState.value?.let { z ->
+                            onZoomRange(z.minZoomRatio.toDouble(), z.maxZoomRatio.toDouble())
+                        }
+                        readCameraOptics(ctx, cam)?.let { (f, sw, sh) ->
+                            sensorFocalMm = f
+                            sensorWidthMm = sw
+                            sensorHeightMm = sh
+                        }
+                    }
+                }, ContextCompat.getMainExecutor(ctx))
+            }
+        },
+    )
+}
+
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+private fun readCameraOptics(context: android.content.Context, camera: Camera): Triple<Double, Double, Double>? {
+    return runCatching {
+        val info = Camera2CameraInfo.from(camera.cameraInfo)
+        val mgr = context.getSystemService(CameraManager::class.java) ?: return null
+        val chars = mgr.getCameraCharacteristics(info.cameraId)
+        val focal = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()?.toDouble() ?: return null
+        val size = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return null
+        Triple(focal, size.width.toDouble(), size.height.toDouble())
+    }.getOrNull()
+}
