@@ -3,10 +3,9 @@ name: Sightline CI & Auto-Update Release
 on:
   push:
     branches: [main]
-    paths: ["sightline/**"]
     tags: ["sightline-v*"]
   pull_request:
-    paths: ["sightline/**"]
+    paths: ["sightline/**", ".github/workflows/sightline-ci.yml"]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -33,10 +32,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore (if configured)
-        if: ${{ secrets.SIGHTLINE_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGHTLINE_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.SIGHTLINE_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/sightline.jks"
-          echo "SIGHTLINE_KEYSTORE_PATH=${{ runner.temp }}/sightline.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "${RUNNER_TEMP}/sightline.jks"
+            echo "SIGHTLINE_KEYSTORE_PATH=${RUNNER_TEMP}/sightline.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: Run unit tests and assemble release APK
         working-directory: sightline
