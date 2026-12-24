@@ -72,6 +72,7 @@ fun CompassTape(
     sunAzimuthDeg: Double?,
     moonAzimuthDeg: Double?,
     onClickStatus: () -> Unit,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalSightlinePalette.current
@@ -85,12 +86,12 @@ fun CompassTape(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(66.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .height(if (compact) 48.dp else 58.dp)
+            .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
             .background(palette.surfaceGlass)
-            .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(if (compact) 16.dp else 20.dp))
             .clickable { onClickStatus() }
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = if (compact) 4.dp else 6.dp)
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width

@@ -351,9 +351,9 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            // Initialize viewpoint (default Illikkal Kallu until real GPS arrives!)
+            // Initialize viewpoint in live GPS mode (not teleported!) until real GPS fix arrives
             val obs = _state.value.observer
-            applyObserverCoordinates(obs.latitude, obs.longitude, null, "SRTM 30 m", forcePanorama = true)
+            applyObserverCoordinates(obs.latitude, obs.longitude, null, teleportName = null, forcePanorama = true)
 
             // Auto-check for GitHub Release updates on launch (throttled to 12 hours)
             val s = _state.value.settings

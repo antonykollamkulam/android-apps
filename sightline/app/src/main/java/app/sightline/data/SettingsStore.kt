@@ -21,8 +21,8 @@ data class UserSettings(
     val showAllPeakLabels: Boolean = true,
     val showSunMoonArcs: Boolean = true,
     val showRangeRings: Boolean = false,
-    val showViewshedRadar: Boolean = true,
-    val panoramaBlend: Float = 0.25f, // 0f = camera only, 1f = pure PeakFinder panorama
+    val showViewshedRadar: Boolean = false,
+    val panoramaBlend: Float = 0.0f, // 0f = clean camera feed, 1f = pure PeakFinder panorama
     val hapticsEnabled: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val lastUpdateCheckMs: Long = 0L,
@@ -51,8 +51,8 @@ class SettingsStore(context: Context) {
         showAllPeakLabels = prefs.getBoolean("show_peaks", true),
         showSunMoonArcs = prefs.getBoolean("show_sun_moon", true),
         showRangeRings = prefs.getBoolean("show_range_rings", false),
-        showViewshedRadar = prefs.getBoolean("show_radar", true),
-        panoramaBlend = prefs.getFloat("panorama_blend", 0.25f).coerceIn(0f, 1f),
+        showViewshedRadar = prefs.getBoolean("show_radar", false),
+        panoramaBlend = prefs.getFloat("panorama_blend", 0.0f).coerceIn(0f, 1f),
         hapticsEnabled = prefs.getBoolean("haptics", true),
         autoCheckUpdates = prefs.getBoolean("auto_updates", true),
         lastUpdateCheckMs = prefs.getLong("last_update_check", 0L),

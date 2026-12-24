@@ -3,7 +3,11 @@ package app.sightline
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognizerIntent
 import android.view.Surface
 import androidx.activity.ComponentActivity
@@ -130,6 +134,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) = updateDisplayRotation()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateDisplayRotation()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncomingIntent(intent)
@@ -138,12 +153,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateDisplayRotation()
+        getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         refreshPermissions()
         vm.startSensors()
     }
 
     override fun onPause() {
         super.onPause()
+        getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         vm.stopSensors()
     }
 

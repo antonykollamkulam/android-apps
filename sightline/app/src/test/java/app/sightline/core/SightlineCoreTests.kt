@@ -131,11 +131,36 @@ class SightlineCoreTests {
         if (!sldem.exists()) return
         val dem = sldem.inputStream().use { DemSet.fromSldemStream(it) }
         assertEquals(2, dem.sldemTileCount())
-        val vagamon = dem.sample(Canon.VAGAMON_LAT, Canon.VAGAMON_LON)
-        assertNotNull(vagamon)
-        assertTrue("Vagamon elevation should be high (>800m or valid SRTM), got $vagamon", vagamon!! > 50.0)
+
+        val illikkal = dem.sample(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON)
+        assertNotNull(illikkal)
+        assertEquals("Illikkal Kallu ground elevation must match ~933m", 933.0, illikkal!!, 8.0)
+
         val home = dem.sample(Canon.HOME_LAT, Canon.HOME_LON)
         assertNotNull(home)
+        assertEquals("Pezhathamavu Home elevation must match ~132m", 132.0, home!!, 5.0)
+
+        val vagamon = dem.sample(Canon.VAGAMON_LAT, Canon.VAGAMON_LON)
+        assertNotNull(vagamon)
+        assertEquals("Vagamon elevation must match ~1004m", 1004.0, vagamon!!, 15.0)
+    }
+
+    @Test
+    fun landscapeHorizonProjectsHorizontallyNotVertically() {
+        // Device held upright in landscape (ROTATION_90: top of phone pointing West, screen looking North)
+        // Device +X points World Up (0,0,1), Device +Y points World West (-1,0,0), Device +Z points World South (0,-1,0)
+        // Row-major columns are device X, Y, Z in world (E, N, U):
+        val landscapeRot90LookingNorth = floatArrayOf(
+            0f, -1f,  0f, // World East
+            0f,  0f, -1f, // World North (camera looks along -Z = +North!)
+            1f,  0f,  0f, // World Up (+X is up in ROTATION_90!)
+        )
+        val basis = app.sightline.core.geo.basisFromRotationMatrix(landscapeRot90LookingNorth, surfaceRotationDeg = 90, horizontalFovDeg = 75.0)
+        val leftHit = projectDirection(345.0, 0.0, basis, 2400f, 1080f)
+        val rightHit = projectDirection(15.0, 0.0, basis, 2400f, 1080f)
+        assertTrue(leftHit.onScreen && rightHit.onScreen)
+        assertTrue("Horizon must span horizontally (leftX=${leftHit.x} < rightX=${rightHit.x})", leftHit.x < rightHit.x - 400f)
+        assertEquals("Horizon must stay flat horizontally in landscape!", leftHit.y, rightHit.y, 4.0f)
     }
 
     @Test

@@ -242,8 +242,8 @@ class DemSet(initialTiles: List<DemTile> = emptyList()) : ElevationSource {
             for (t in 0 until tileCount) {
                 require(offset + 44 <= raw.size) { "Truncated SLDEM tile header at index $t" }
                 val bb = ByteBuffer.wrap(raw, offset, 44).order(ByteOrder.LITTLE_ENDIAN)
-                val rows = bb.int
                 val cols = bb.int
+                val rows = bb.int
                 val minLat = bb.double
                 val minLon = bb.double
                 val dLat = bb.double

@@ -167,6 +167,8 @@ fun CameraScreen(
         state.homePin?.let { inverseGeodesic(state.observer.latLon, LatLon(it.latitude, it.longitude)).bearingDeg }
     }
 
+    val isLandscape = state.viewportW > state.viewportH
+
     // Compute anti-overlap screen labels for simultaneous PeakFinder discovery!
     val placedLabels = remember(
         state.visibleLandmarks,
@@ -178,13 +180,13 @@ fun CameraScreen(
         state.target?.place?.id,
     ) {
         if (!state.settings.showAllPeakLabels || state.viewportW < 100f) return@remember emptyList()
-        val maxLabels = if (state.telescopeMode) 18 else 11
+        val maxLabels = if (state.telescopeMode) 12 else 6
         val out = ArrayList<PlacedLabel>(maxLabels)
         val rects = ArrayList<Rect>(maxLabels)
-        val labelW = with(density) { 126.dp.toPx() }
-        val labelH = with(density) { 38.dp.toPx() }
-        val topSafe = state.viewportH * 0.16f
-        val bottomSafe = state.viewportH * 0.74f
+        val labelW = with(density) { 122.dp.toPx() }
+        val labelH = with(density) { 36.dp.toPx() }
+        val topSafe = state.viewportH * if (isLandscape) 0.24f else 0.16f
+        val bottomSafe = state.viewportH * if (isLandscape) 0.72f else 0.75f
 
         for (lm in state.visibleLandmarks) {
             if (out.size >= maxLabels) break
@@ -302,50 +304,81 @@ fun CameraScreen(
                     )
                 }
 
-                // 2A. 5-LAYER PEAKFINDER MOUNTAIN SILHOUETTES & RIDGE WIREFRAME
+                // 2A. PEAKFINDER SKYLINE HAIRLINE (CAMERA MODE) OR 5-LAYER SILHOUETTES (PANORAMA BLEND)
                 val pano = state.panorama
                 if (pano != null && pano.hasTerrain && (state.settings.showRidgeWireframe || blend > 0.1f || state.horizonAlignMode)) {
                     val fillAlpha = (blend * 0.88f).coerceIn(0f, 0.92f)
-                    val strokeAlpha = if (state.horizonAlignMode) 0.95f else (0.55f + blend * 0.4f).coerceIn(0.45f, 0.98f)
-                    val strokeW = if (state.horizonAlignMode) 3.2f else 2.0f
+                    val strokeW = if (state.horizonAlignMode) 3.0f else if (blend <= 0.12f) 1.8f else 2.0f
 
-                    for (b in pano.bandElevationsDeg.indices) {
-                        val band = pano.bandElevationsDeg[b]
-                        val ridgePath = Path()
-                        val fillPath = Path()
+                    if (blend <= 0.12f) {
+                        // Clean single PeakFinder horizon skyline hairline over live camera (zero messy 5-layer criss-cross!)
+                        val skyPath = Path()
                         var started = false
-                        var firstX = 0f
-                        var lastX = 0f
-
+                        var prevX = 0f
                         for (i in 0 until pano.azimuthCount) {
                             val az = i * pano.stepDeg
-                            if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) continue
-                            val el = band[i]
-                            if (el.isNaN()) continue
+                            if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) {
+                                started = false
+                                continue
+                            }
+                            val el = pano.horizonDeg[i]
+                            if (el.isNaN()) { started = false; continue }
                             val hit = projectDirection(az, el.toDouble(), state.pose.basis, w, h)
-                            if (hit.depthM <= 0.4) continue
-                            if (!started) {
-                                ridgePath.moveTo(hit.x, hit.y)
-                                fillPath.moveTo(hit.x, h)
-                                fillPath.lineTo(hit.x, hit.y)
-                                firstX = hit.x
+                            if (hit.depthM <= 0.4) { started = false; continue }
+                            if (!started || abs(hit.x - prevX) > w * 0.22f) {
+                                skyPath.moveTo(hit.x, hit.y)
                                 started = true
                             } else {
-                                ridgePath.lineTo(hit.x, hit.y)
-                                fillPath.lineTo(hit.x, hit.y)
+                                skyPath.lineTo(hit.x, hit.y)
                             }
-                            lastX = hit.x
+                            prevX = hit.x
                         }
+                        val col = if (state.horizonAlignMode) palette.sunGold else palette.ridgeStrokes.last().copy(alpha = 0.65f)
+                        drawPath(skyPath, col, style = Stroke(strokeW))
+                    } else {
+                        // Rich 5-band atmospheric PeakFinder panorama when blended or pure offline panorama!
+                        val strokeAlpha = if (state.horizonAlignMode) 0.95f else (0.55f + blend * 0.4f).coerceIn(0.45f, 0.98f)
+                        for (b in pano.bandElevationsDeg.indices) {
+                            val band = pano.bandElevationsDeg[b]
+                            val ridgePath = Path()
+                            val fillPath = Path()
+                            var started = false
+                            var firstX = 0f
+                            var lastX = 0f
 
-                        if (started) {
-                            if (fillAlpha > 0.03f) {
-                                fillPath.lineTo(lastX, h)
-                                fillPath.lineTo(firstX, h)
-                                fillPath.close()
-                                drawPath(fillPath, palette.ridgeFills[b].copy(alpha = fillAlpha))
+                            for (i in 0 until pano.azimuthCount) {
+                                val az = i * pano.stepDeg
+                                if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) {
+                                    started = false
+                                    continue
+                                }
+                                val el = band[i]
+                                if (el.isNaN()) { started = false; continue }
+                                val hit = projectDirection(az, el.toDouble(), state.pose.basis, w, h)
+                                if (hit.depthM <= 0.4) { started = false; continue }
+                                if (!started || abs(hit.x - lastX) > w * 0.22f) {
+                                    ridgePath.moveTo(hit.x, hit.y)
+                                    fillPath.moveTo(hit.x, h)
+                                    fillPath.lineTo(hit.x, hit.y)
+                                    firstX = hit.x
+                                    started = true
+                                } else {
+                                    ridgePath.lineTo(hit.x, hit.y)
+                                    fillPath.lineTo(hit.x, hit.y)
+                                }
+                                lastX = hit.x
                             }
-                            val strokeCol = if (state.horizonAlignMode) palette.sunGold else palette.ridgeStrokes[b]
-                            drawPath(ridgePath, strokeCol.copy(alpha = strokeAlpha), style = Stroke(strokeW))
+
+                            if (started) {
+                                if (fillAlpha > 0.03f) {
+                                    fillPath.lineTo(lastX, h)
+                                    fillPath.lineTo(firstX, h)
+                                    fillPath.close()
+                                    drawPath(fillPath, palette.ridgeFills[b].copy(alpha = fillAlpha))
+                                }
+                                val strokeCol = if (state.horizonAlignMode) palette.sunGold else palette.ridgeStrokes[b]
+                                drawPath(ridgePath, strokeCol.copy(alpha = strokeAlpha), style = Stroke(strokeW))
+                            }
                         }
                     }
                 }
@@ -581,38 +614,31 @@ fun CameraScreen(
                 sunAzimuthDeg = state.celestial?.sunNow?.takeIf { it.elevationDeg > -3.0 }?.azimuthDeg,
                 moonAzimuthDeg = state.celestial?.moonNow?.takeIf { it.elevationDeg > -3.0 }?.azimuthDeg,
                 onClickStatus = { vm.openSheet(Sheet.Calibration) },
+                compact = isLandscape,
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (isLandscape) 4.dp else 7.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // GPS / Teleport pill -> opens Sensor Health Diagnostics
-                val gpsText = when {
-                    state.observer.isTeleported -> "Teleport: ${state.observer.teleportName ?: "Virtual"}"
-                    state.observer.gpsAccuracyM != null -> "GPS ±${state.observer.gpsAccuracyM.roundToInt()} m"
-                    else -> "GPS locating..."
+                // Single unified GPS + Elevation pill (replaces 2 separate chips for a much cleaner HUD!)
+                val gpsPrefix = when {
+                    state.observer.isTeleported -> state.observer.teleportName ?: "Virtual"
+                    state.observer.gpsAccuracyM != null -> "GPS ±${state.observer.gpsAccuracyM.roundToInt()}m"
+                    else -> "GPS"
                 }
-                StatusPill(
-                    text = gpsText,
-                    dotColor = if (state.observer.isTeleported) palette.warning else if (state.observer.hasRealGpsFix) palette.success else palette.warning,
-                    onClick = { vm.openSheet(Sheet.SensorHealth) },
-                )
-
-                // Altitude + Boost pill -> opens Fly / Altitude Boost
                 val altText = if (state.observer.altitudeBoostM > 1.0) {
                     "${formatMeters(state.observer.effectiveEyeM, state.settings.useImperial)} (+${state.observer.altitudeBoostM.roundToInt()}m)"
                 } else {
                     formatMeters(state.observer.groundM, state.settings.useImperial)
                 }
                 StatusPill(
-                    text = altText,
-                    icon = if (state.observer.altitudeBoostM > 1.0) Icons.Outlined.Flight else Icons.Outlined.Terrain,
-                    dotColor = if (state.observer.altitudeBoostM > 1.0) palette.accentBright else null,
-                    onClick = { vm.openSheet(Sheet.LayersAndFly) },
+                    text = "$gpsPrefix · $altText",
+                    dotColor = if (state.observer.isTeleported) palette.warning else if (state.observer.hasRealGpsFix) palette.success else palette.warning,
+                    onClick = { vm.openSheet(Sheet.SensorHealth) },
                 )
 
                 Spacer(Modifier.weight(1f))
@@ -935,57 +961,87 @@ fun CameraScreen(
             }
         }
 
-        // 7. OFF-SCREEN TURN GUIDANCE CARD & EDGE DOCK ARROW
-        if (target != null && targetHit != null && !targetHit.onScreen && targetGeo != null && !state.horizonAlignMode && state.sheet == Sheet.None) {
+        // 7. OFF-SCREEN TURN GUIDANCE CARD & EDGE DOCK ARROW (never shown when standing right on target < 25 m!)
+        if (target != null && targetHit != null && !targetHit.onScreen && targetGeo != null && targetGeo.distanceM >= 25.0 && !state.horizonAlignMode && state.sheet == Sheet.None) {
             val guidance = turnGuidance(state.pose.headingDeg, targetGeo.bearingDeg)
             val anchor = edgeAnchor(targetHit, state.viewportW, state.viewportH, state.pose.headingDeg, targetGeo.bearingDeg)
 
-            // Center translucent turn card
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .widthIn(max = 285.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(palette.surfaceGlass)
-                    .border(1.dp, palette.border, RoundedCornerShape(24.dp))
-                    .padding(horizontal = 22.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
+            if (isLandscape) {
+                // Landscape-safe compact horizontal turn pill (never collides with compass or bottom bar!)
+                Row(
                     modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center,
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.accent.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Navigation,
                         contentDescription = null,
                         tint = palette.accentBright,
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(20.dp)
                             .graphicsLayer { rotationZ = guidance.degrees.toFloat() },
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = guidance.sentence,
+                        color = palette.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "· ${target.place.name} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
+                        color = palette.textSecondary,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = guidance.sentence,
-                    color = palette.textPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "to face ${target.place.name} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)} ${formatBearing(targetGeo.bearingDeg)}",
-                    color = palette.textSecondary,
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (state.settings.hapticsEnabled) "You'll feel a double-tap when it locks in view" else "Follow arrow until sightline appears",
-                    color = palette.textTertiary,
-                    fontSize = 11.sp,
-                )
+            } else {
+                // Portrait translucent turn card
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .widthIn(max = 270.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Navigation,
+                            contentDescription = null,
+                            tint = palette.accentBright,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = guidance.degrees.toFloat() },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = guidance.sentence,
+                        color = palette.textPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "to face ${target.place.name} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)} ${formatBearing(targetGeo.bearingDeg)}",
+                        color = palette.textSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
             }
 
             // Screen edge dock arrow
@@ -1198,10 +1254,15 @@ fun CameraScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(target.place.name, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Guiding · ${formatBearing(targetGeo.bearingDeg)} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
+                                    if (targetGeo.distanceM < 25.0) "You're right here!"
+                                    else "Guiding · ${formatBearing(targetGeo.bearingDeg)} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
                                     color = palette.textSecondary,
                                     fontSize = 11.5.sp,
                                 )
+                            }
+                            if (isLandscape) {
+                                CircleIconBtn(Icons.Outlined.Search, "Search") { vm.openSheet(Sheet.Search) }
+                                Spacer(Modifier.width(6.dp))
                             }
                             Icon(
                                 Icons.Outlined.Close,
@@ -1217,30 +1278,32 @@ fun CameraScreen(
                     }
                 }
 
-                // Bottom Search Bar + Voice + Favorites + Map
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(palette.surfaceGlass)
-                        .border(1.dp, palette.border, RoundedCornerShape(28.dp))
-                        .clickable { vm.openSheet(Sheet.Search) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.Search, null, tint = palette.textSecondary, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "Search places, pins, peaks...",
-                        color = palette.textSecondary,
-                        fontSize = 14.5.sp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CircleIconBtn(Icons.Outlined.Mic, "Voice search", onLaunchVoiceSearch)
-                    Spacer(Modifier.width(6.dp))
-                    CircleIconBtn(Icons.Outlined.Map, "Viewshed Map") { vm.navigate(Route.Map) }
-                    Spacer(Modifier.width(6.dp))
-                    CircleIconBtn(Icons.Outlined.Star, "Pins & Peak Bagger") { vm.navigate(Route.Favorites) }
+                // Bottom Search Bar + Voice + Favorites + Map (hidden in landscape while target card is showing to prevent double-stacking!)
+                if (!isLandscape || target == null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(palette.surfaceGlass)
+                            .border(1.dp, palette.border, RoundedCornerShape(28.dp))
+                            .clickable { vm.openSheet(Sheet.Search) }
+                            .padding(horizontal = 14.dp, vertical = if (isLandscape) 8.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.Search, null, tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Search places, pins, peaks...",
+                            color = palette.textSecondary,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CircleIconBtn(Icons.Outlined.Mic, "Voice search", onLaunchVoiceSearch)
+                        Spacer(Modifier.width(6.dp))
+                        CircleIconBtn(Icons.Outlined.Map, "Viewshed Map") { vm.navigate(Route.Map) }
+                        Spacer(Modifier.width(6.dp))
+                        CircleIconBtn(Icons.Outlined.Star, "Pins & Peak Bagger") { vm.navigate(Route.Favorites) }
+                    }
                 }
             }
         }
