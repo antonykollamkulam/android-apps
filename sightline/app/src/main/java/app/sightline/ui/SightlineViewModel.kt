@@ -786,27 +786,96 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** "Fly Like a Bird" vertical boost (0 m .. 2000 m above ground)! */
+    /** "Fly Like a Bird" vertical boost (0 m .. 4000 m above ground)! */
     fun setAltitudeBoost(boostMeters: Double) {
-        val clamped = boostMeters.coerceIn(0.0, 2_000.0)
+        val clamped = boostMeters.coerceIn(0.0, 4_000.0)
         val updated = _state.value.observer.copy(altitudeBoostM = clamped)
         _state.update { it.copy(observer = updated) }
         recomputePanoramaAndDependents(updated)
     }
 
-    /** One-tap "Lift Over Ridge" directly from an occluded target card! */
+    /**
+     * One-tap "Lift Over Ridge":
+     * Adds the exact vertical altitude required to clear the blocking ridge, switches into the
+     * immersive 3D PeakFinder world so you visually soar over the mountain, and aims straight at
+     * the now-visible target!
+     */
     fun liftOverBlockingRidge() {
-        val needed = _state.value.target?.los?.requiredBoostToSeeM ?: 150.0
-        val targetBoost = (needed + 25.0).coerceIn(30.0, 2_000.0)
-        setAltitudeBoost(targetBoost)
-        showBanner("Virtual altitude lifted +${targetBoost.toInt()} m to look over the ridge!")
+        val cur = _state.value
+        val needed = cur.target?.los?.requiredBoostToSeeM ?: 150.0
+        val targetBoost = (cur.observer.altitudeBoostM + needed + 40.0).coerceIn(40.0, 4_000.0)
+        val updatedObs = cur.observer.copy(altitudeBoostM = targetBoost)
+
+        // Aim 3D viewpoint directly toward the target so the user immediately sees over the ridge!
+        val t = cur.target
+        if (t != null) {
+            val geo = inverseGeodesic(updatedObs.latLon, LatLon(t.place.latitude, t.place.longitude))
+            val appEl = apparentElevationDeg(updatedObs.effectiveEyeM, t.elevationM, geo.distanceM).coerceIn(-35.0, 35.0)
+            val fov = screenHorizontalFovDeg(54.0, cur.viewportW, cur.viewportH)
+            val basis = basisFromPose(CameraPose(geo.bearingDeg, appEl, 0.0, fov))
+            _state.update {
+                it.copy(
+                    observer = updatedObs,
+                    touchPanMode = true,
+                    horizontalFovDeg = fov,
+                    pose = it.pose.copy(headingDeg = geo.bearingDeg, pitchDeg = appEl, rollDeg = 0.0, basis = basis),
+                )
+            }
+        } else {
+            _state.update { it.copy(observer = updatedObs, touchPanMode = true) }
+        }
+        recomputePanoramaAndDependents(updatedObs)
+        haptics.tap()
+        showBanner("Soared +${targetBoost.toInt()} m over the ridge — drag 360° or tap Live to return!")
     }
 
-    /** Virtual Teleport to ANY peak, pin, or map coordinate (PeakFinder signature feature!). */
+    /**
+     * Virtual Teleport ("You are actually there!"):
+     * Enters full 360° immersive 3D PeakFinder topographic world at (lat, lon), automatically
+     * aiming toward your active target, Home, or the most scenic mountain skyline — no backyard
+     * camera bleed-through! Drag with your finger or spin your phone with Gyro!
+     */
     fun teleportTo(name: String, lat: Double, lon: Double) {
-        _state.update { it.copy(route = Route.Camera, sheet = Sheet.None, demoMode = false, touchPanMode = true) }
+        val cur = _state.value
+        val teleportLl = LatLon(lat, lon)
+
+        // If user teleported onto their currently selected target, clear target so "You're right here!" doesn't block the view
+        val keepTarget = cur.target?.takeIf {
+            movedMeters(lat, lon, it.place.latitude, it.place.longitude) > 80.0
+        }
+
+        // Auto-aim virtual camera toward active target, Home (if > 200m away), or nearest prominent peak!
+        val aimTargetLl: LatLon? = keepTarget?.let { LatLon(it.place.latitude, it.place.longitude) }
+            ?: cur.homePin?.takeIf { movedMeters(lat, lon, it.latitude, it.longitude) > 200.0 }
+                ?.let { LatLon(it.latitude, it.longitude) }
+            ?: mergedPlaces()
+                .filter { it.kind == PlaceKind.PEAK && movedMeters(lat, lon, it.latitude, it.longitude) in 800.0..40_000.0 }
+                .maxByOrNull { it.elevationM ?: 0.0 }
+                ?.let { LatLon(it.latitude, it.longitude) }
+
+        val initialHeading = aimTargetLl?.let { inverseGeodesic(teleportLl, it).bearingDeg } ?: cur.pose.headingDeg
+        val initialPitch = -2.0
+        val fov = screenHorizontalFovDeg(56.0, cur.viewportW, cur.viewportH)
+        val newBasis = basisFromPose(CameraPose(initialHeading, initialPitch, 0.0, fov))
+
+        _state.update {
+            it.copy(
+                route = Route.Camera,
+                sheet = Sheet.None,
+                demoMode = false,
+                touchPanMode = true,
+                target = keepTarget,
+                horizontalFovDeg = fov,
+                pose = it.pose.copy(
+                    headingDeg = initialHeading,
+                    pitchDeg = initialPitch,
+                    rollDeg = 0.0,
+                    basis = newBasis,
+                ),
+            )
+        }
         applyObserverCoordinates(lat, lon, null, teleportName = name, forcePanorama = true)
-        showBanner("Teleported to $name — drag to look 360°!")
+        showBanner("Standing at $name · Drag 360° or tap Compass to look around!")
     }
 
     fun returnToGpsLocation() {
@@ -824,7 +893,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             applyObserverCoordinates(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, null, teleportName = null, forcePanorama = true)
         }
-        showBanner("Back to live GPS viewpoint")
+        showBanner("Back to live GPS camera")
     }
 
     /** One-tap "Find Home" — Antony's core Sightline use case! */

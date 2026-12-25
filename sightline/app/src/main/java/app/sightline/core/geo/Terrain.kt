@@ -107,10 +107,10 @@ fun analyzeLos(
                     firstOccluderDist = d
                     firstOccluderElev = terrainM
                 }
-                // Required boost at observer so ray clears this ridge with +5m margin:
-                // (obs + boost) * (1 - f) + targetApparentZ * f >= terrainApparentZ + 5
-                val oneMinusF = (1.0 - f).coerceAtLeast(0.02)
-                val needed = ((terrainApparentZ + 5.0) - rayApparentZ) / oneMinusF
+                // Required boost at observer so ray clears this ridge with +12m margin:
+                // (obs + boost) * (1 - f) + targetApparentZ * f >= terrainApparentZ + 12
+                val oneMinusF = (1.0 - f).coerceAtLeast(0.005)
+                val needed = ((terrainApparentZ + 12.0) - rayApparentZ) / oneMinusF
                 if (needed > maxRequiredBoost) maxRequiredBoost = needed
             }
         }
@@ -126,7 +126,7 @@ fun analyzeLos(
         occluderDistanceM = firstOccluderDist,
         occluderElevationM = firstOccluderElev,
         minClearanceM = worstClearance,
-        requiredBoostToSeeM = if (hidden) maxRequiredBoost.coerceAtMost(5_000.0) else 0.0,
+        requiredBoostToSeeM = if (hidden) maxRequiredBoost.coerceAtMost(4_000.0) else 0.0,
         profile = points,
         demCovered = anyDem,
     )
