@@ -1,0 +1,1798 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-07T10:58:04Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 354903127,
+  "lat": 9.5368168,
+  "lon": 76.8855086,
+  "tags": {
+    "name": "Mundakkayam",
+    "name:ml": "മുണ്ടക്കയം",
+    "name:ta": "முண்டக்கயம்",
+    "place": "town",
+    "postal_code": "686513",
+    "wikidata": "Q6935720",
+    "wikimedia_commons": "Category:Mundakayam",
+    "wikipedia": "en:Mundakayam"
+  }
+},
+{
+  "type": "node",
+  "id": 594885510,
+  "lat": 9.7165500,
+  "lon": 76.7000200,
+  "tags": {
+    "name": "Lalam",
+    "name:en": "Lalam",
+    "name:ml": "ളാലം",
+    "place": "village",
+    "wikidata": "Q6480174",
+    "wikipedia": "en:Lalam, Kottayam"
+  }
+},
+{
+  "type": "node",
+  "id": 594885733,
+  "lat": 9.6879884,
+  "lon": 76.7797651,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Erattupetta",
+    "name:ar": "إراتوبيتا",
+    "name:kn": "ಈರಾಟುಪೇಟೆ",
+    "name:ml": "ഈരാറ്റുപേട്ട",
+    "name:ta": "ஈராட்டுபேட்டை",
+    "name:te": "ఈరాటుపేట",
+    "place": "town",
+    "postal_code": "686121",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q2475592",
+    "wikimedia_commons": "Category:Erattupetta",
+    "wikipedia": "en:Erattupetta"
+  }
+},
+{
+  "type": "node",
+  "id": 649325180,
+  "lat": 9.5664064,
+  "lon": 76.7058641,
+  "tags": {
+    "name": "Kodungoor",
+    "name:ml": "കൊടുങ്ങൂർ",
+    "place": "village",
+    "wikidata": "Q6425472",
+    "wikipedia": "en:Kodungoor"
+  }
+},
+{
+  "type": "node",
+  "id": 705133722,
+  "lat": 9.6582125,
+  "lon": 76.7768823,
+  "tags": {
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Thidanad",
+    "name:ml": "തിടനാട്",
+    "place": "village",
+    "postal_code": "686123",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 705150808,
+  "lat": 9.6919410,
+  "lon": 76.7267578,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Vilangupara",
+    "name:en": "Vilangupara",
+    "name:ml": "വിലങ്ങുപാറ",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 705156731,
+  "lat": 9.7003362,
+  "lon": 76.7271132,
+  "tags": {
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Bharananganam",
+    "name:en": "Bharananganam",
+    "name:ml": "ഭരണങ്ങാനം",
+    "place": "village",
+    "postal_code": "686578",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q4901085",
+    "wikimedia_commons": "Category:Bharananganam",
+    "wikipedia": "en:Bharananganam"
+  }
+},
+{
+  "type": "node",
+  "id": 745822040,
+  "lat": 9.7764945,
+  "lon": 76.7235643,
+  "tags": {
+    "comment": "Not fully accurate",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Elivaly",
+    "name:ml": "എലിവാലി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 745822404,
+  "lat": 9.7748403,
+  "lon": 76.7163154,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Kodumbidi",
+    "name:ml": "കൊടുമ്പിടി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 745837765,
+  "lat": 9.7827884,
+  "lon": 76.7631727,
+  "tags": {
+    "name": "Melukavumattom",
+    "name:ml": "മേലുകാവുമറ്റം",
+    "place": "village",
+    "postal_code": "686652",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 746023493,
+  "lat": 9.5254441,
+  "lon": 76.8268162,
+  "tags": {
+    "name": "Koovapally",
+    "name:ml": "കൂവപ്പള്ളി",
+    "place": "village",
+    "postal_code": "686518",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q16137063",
+    "wikipedia": "en:Koovappally"
+  }
+},
+{
+  "type": "node",
+  "id": 746264456,
+  "lat": 9.5981569,
+  "lon": 76.7460778,
+  "tags": {
+    "alt_name": "Panamattom",
+    "name": "Panamattam",
+    "name:ml": "പനമറ്റം",
+    "place": "village",
+    "postal_code": "686522",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7130009",
+    "wikimedia_commons": "Category:Panamattom",
+    "wikipedia": "en:Panamattom"
+  }
+},
+{
+  "type": "node",
+  "id": 746264694,
+  "lat": 9.6315982,
+  "lon": 76.7308948,
+  "tags": {
+    "name": "Elikkulam",
+    "name:en": "Elikkulam",
+    "name:ml": "എലിക്കുളം",
+    "place": "village",
+    "wikidata": "Q5361022",
+    "wikipedia": "en:Elikkulam"
+  }
+},
+{
+  "type": "node",
+  "id": 747686675,
+  "lat": 9.7636918,
+  "lon": 76.7006233,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Kollappally",
+    "name:en": "Kollappally",
+    "name:ml": "കൊല്ലപ്പള്ളി",
+    "place": "village",
+    "wikidata": "Q16893613",
+    "wikipedia": "en:Kollappally"
+  }
+},
+{
+  "type": "node",
+  "id": 747686683,
+  "lat": 9.7462178,
+  "lon": 76.7024720,
+  "tags": {
+    "is_in": "kottayam;Kerala;India",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "kerala",
+    "name": "Pravithanam",
+    "name:en": "Pravithanam",
+    "name:ml": "പ്രവിത്താനം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 765665693,
+  "lat": 9.7910977,
+  "lon": 76.7080064,
+  "tags": {
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Kadanad",
+    "name:ml": "കടനാട്",
+    "place": "village",
+    "postal_code": "686653",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6345137",
+    "wikipedia": "en:Kadanad"
+  }
+},
+{
+  "type": "node",
+  "id": 800687076,
+  "lat": 9.6399720,
+  "lon": 76.7770921,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Chemmalamattom",
+    "name:ml": "ചെമ്മലമറ്റം",
+    "place": "village",
+    "postal_code": "686508",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5090584",
+    "wikipedia": "en:Chemmalamattam"
+  }
+},
+{
+  "type": "node",
+  "id": 1072217506,
+  "lat": 9.7000654,
+  "lon": 76.7582103,
+  "tags": {
+    "alt_name": "Panakkapalam",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Panackapalam",
+    "name:ml": "പനക്കപ്പാലം",
+    "place": "village",
+    "wikidata": "Q17081506",
+    "wikipedia": "en:Panackapalam"
+  }
+},
+{
+  "type": "node",
+  "id": 1143532123,
+  "lat": 9.6360116,
+  "lon": 76.7316404,
+  "tags": {
+    "name": "Kuruvikkoodu",
+    "name:en": "Kuruvikkoodu",
+    "name:ml": "കുരുവിക്കൂട്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 1436611777,
+  "lat": 9.7383128,
+  "lon": 76.7473144,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Chachikkavala",
+    "name:en": "Chachikkavala",
+    "name:ml": "ചാച്ചിക്കവല",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 1436634913,
+  "lat": 9.7293034,
+  "lon": 76.7242045,
+  "tags": {
+    "is_in": "kottayam;Kerala;India",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "kerala",
+    "name": "Choondachery",
+    "name:en": "Choondachery",
+    "name:ml": "ചൂണ്ടച്ചേരി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 1436634914,
+  "lat": 9.7201458,
+  "lon": 76.7771192,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Kalatthukkadavu",
+    "name:ml": "കളത്തൂക്കടവ്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 1436634916,
+  "lat": 9.7571694,
+  "lon": 76.7609493,
+  "tags": {
+    "addr:city": "Edamaruku",
+    "addr:postcode": "686652",
+    "addr:street": "Erattupetta - Thodupuzha Road",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Idamaruku",
+    "name:ml": "ഇടമറുക്",
+    "place": "village",
+    "wikidata": "Q5335675",
+    "wikipedia": "en:Edamaruk"
+  }
+},
+{
+  "type": "node",
+  "id": 1651633082,
+  "lat": 9.7483894,
+  "lon": 76.7847381,
+  "tags": {
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Moonnilavu",
+    "name:ml": "മൂന്നിലവ്",
+    "place": "village",
+    "postal_code": "686586",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1682789860,
+  "lat": 9.6554340,
+  "lon": 76.7224513,
+  "tags": {
+    "name": "Paika",
+    "name:en": "Paika",
+    "name:ml": "പൈക",
+    "place": "village",
+    "wikidata": "Q7124757",
+    "wikipedia": "en:Paika"
+  }
+},
+{
+  "type": "node",
+  "id": 1784846549,
+  "lat": 9.6770109,
+  "lon": 76.8874444,
+  "tags": {
+    "addr:city": "Kottayam",
+    "name": "Kurishumala",
+    "name:ml": "കുരിശുമല",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 2271806022,
+  "lat": 9.6907601,
+  "lon": 76.7439329,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Ambara Nirappel",
+    "name:en": "Ambara Nirappel",
+    "name:ml": "അമ്പാറ നിരപ്പേൽ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2271806025,
+  "lat": 9.6832310,
+  "lon": 76.7576643,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Chittattinkara",
+    "name:ml": "ചിറ്റാറ്റിങ്കര",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2272004767,
+  "lat": 9.5583077,
+  "lon": 76.7913610,
+  "tags": {
+    "name": "Kanjirappally",
+    "name:ml": "കാഞ്ഞിരപ്പള്ളി",
+    "name:ta": "காஞ்சிரப்பள்ளி",
+    "place": "town",
+    "postal_code": "686507",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6363485",
+    "wikipedia": "en:Kanjirappally"
+  }
+},
+{
+  "type": "node",
+  "id": 2272651602,
+  "lat": 9.6840144,
+  "lon": 76.7388317,
+  "tags": {
+    "name": "Poovathodu",
+    "name:en": "Poovathodu",
+    "name:ml": "പൂവത്തോട്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2280977115,
+  "lat": 9.6737595,
+  "lon": 76.8130292,
+  "tags": {
+    "name": "Poonjar",
+    "name:ml": "പൂഞ്ഞാർ",
+    "name:ta": "பூஞ்ஞார்",
+    "place": "town",
+    "wikidata": "Q14473625",
+    "wikimedia_commons": "Category:Poonjar",
+    "wikipedia": "en:Poonjar"
+  }
+},
+{
+  "type": "node",
+  "id": 2280977116,
+  "lat": 9.6729005,
+  "lon": 76.7974439,
+  "tags": {
+    "name": "Panachipara",
+    "name:ml": "പനച്ചിപ്പാറ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2401527341,
+  "lat": 9.7061380,
+  "lon": 76.7804504,
+  "tags": {
+    "name": "Poovatthani",
+    "name:ml": "പൂവത്താനി",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 2897516761,
+  "lat": 9.7779783,
+  "lon": 76.7287411,
+  "tags": {
+    "comment": "May not be exact location, Please correct if wrong",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "name": "Kurumannu",
+    "name:ml": "കുറുമണ്ണ്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2897567341,
+  "lat": 9.7832518,
+  "lon": 76.7420613,
+  "tags": {
+    "comment": "May not be exact location, Please correct if wrong",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "name": "Maryland",
+    "name:ml": "മേരിലാന്റ്",
+    "place": "village",
+    "postal_code": "686652",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2905983448,
+  "lat": 9.5767785,
+  "lon": 76.7871401,
+  "tags": {
+    "comment": "not exact location",
+    "name": "Anakkal",
+    "name:ml": "ആനക്കല്ല്",
+    "place": "village",
+    "postal_code": "686508",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2905983449,
+  "lat": 9.6855828,
+  "lon": 76.7771601,
+  "tags": {
+    "comment": "not exact location",
+    "is_in": "Kerala;KL;India;IN",
+    "name": "Aruvithura",
+    "name:ml": "അരുവിത്തുറ",
+    "place": "village",
+    "postal_code": "686122",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2905983450,
+  "lat": 9.6062335,
+  "lon": 76.7765310,
+  "tags": {
+    "comment": "not exact location",
+    "name": "Kappad",
+    "name:ml": "കപ്പാട്",
+    "place": "village",
+    "postal_code": "686508",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6367109",
+    "wikipedia": "en:Kappadu"
+  }
+},
+{
+  "type": "node",
+  "id": 2905983451,
+  "lat": 9.6174102,
+  "lon": 76.7778385,
+  "tags": {
+    "comment": "not exact location",
+    "is_in": "Kerala;KL;India;IN",
+    "name": "kalaketty",
+    "name:ml": "കാളകെട്ടി",
+    "place": "village",
+    "postal_code": "686508",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2906166028,
+  "lat": 9.7014187,
+  "lon": 76.7015136,
+  "tags": {
+    "name": "Parappalli",
+    "name:en": "Parappalli",
+    "name:ml": "പാറപ്പള്ളി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2909519386,
+  "lat": 9.7332756,
+  "lon": 76.8680113,
+  "tags": {
+    "comment": "May not be exact location",
+    "name": "Pullikkanam",
+    "name:ml": "പുള്ളിക്കാനം",
+    "place": "village",
+    "postal_code": "685503",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2909545861,
+  "lat": 9.7149829,
+  "lon": 76.8926542,
+  "tags": {
+    "comment": "May not be exact location",
+    "name": "Chottupara",
+    "name:ml": "ചോറ്റുപാറ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2909557320,
+  "lat": 9.7041781,
+  "lon": 76.7420765,
+  "tags": {
+    "comment": "May not be exact location",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Ampara",
+    "name:en": "Ampara",
+    "name:ml": "അമ്പാറ",
+    "place": "village",
+    "postal_code": "686578",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2909557321,
+  "lat": 9.7091744,
+  "lon": 76.7119350,
+  "tags": {
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "name": "Idappadi (edappady)",
+    "name:en": "Idappadi (Edappady)",
+    "name:ml": "ഇടപ്പാടി",
+    "place": "village",
+    "postal_code": "686578",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2909557323,
+  "lat": 9.7040343,
+  "lon": 76.7454780,
+  "tags": {
+    "alt_name:en": "Melambara",
+    "comment": "May not be exact location",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Melampara",
+    "name:en": "Melampara",
+    "name:ml": "മേലമ്പാറ",
+    "place": "village",
+    "postal_code": "686578"
+  }
+},
+{
+  "type": "node",
+  "id": 2909575451,
+  "lat": 9.5725211,
+  "lon": 76.8250830,
+  "tags": {
+    "comment": "May not be exact location",
+    "name": "Parathodu (28Mile)",
+    "official_name": "Parathode",
+    "place": "village",
+    "wikidata": "Q7136140",
+    "wikipedia": "en:Parathodu"
+  }
+},
+{
+  "type": "node",
+  "id": 2909575452,
+  "lat": 9.5723108,
+  "lon": 76.8339602,
+  "tags": {
+    "comment": "May not be exact location",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Velichiyani",
+    "name:ml": "വെളിച്ചിയാനി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2909635970,
+  "lat": 9.6052898,
+  "lon": 76.7006078,
+  "tags": {
+    "comment": "May not be exact location",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Anikkadu",
+    "name:en": "Anikkadu",
+    "name:ml": "ആനിക്കാട്",
+    "place": "village",
+    "wikidata": "Q4764482",
+    "wikipedia": "en:Anicad (Kottayam)"
+  }
+},
+{
+  "type": "node",
+  "id": 2909699671,
+  "lat": 9.6685488,
+  "lon": 76.7076397,
+  "tags": {
+    "comment": "May not be exact location",
+    "is_in": "Kottayam;Kerala;KL;India;IN",
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Poovarani",
+    "name:en": "Poovarani",
+    "name:ml": "പൂവരണി",
+    "place": "village",
+    "postal_code": "686577",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7228897",
+    "wikipedia": "en:Poovarany"
+  }
+},
+{
+  "type": "node",
+  "id": 2914293483,
+  "lat": 9.5175677,
+  "lon": 76.7668935,
+  "tags": {
+    "name": "Cheruvally",
+    "name:ml": "ചെറുവള്ളി",
+    "place": "village",
+    "postal_code": "686543",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5092636",
+    "wikipedia": "en:Cheruvally"
+  }
+},
+{
+  "type": "node",
+  "id": 2914316635,
+  "lat": 9.5302331,
+  "lon": 76.7615112,
+  "tags": {
+    "name": "Padanilam",
+    "name:ml": "പടനിലം",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 2914393664,
+  "lat": 9.6066076,
+  "lon": 76.7304980,
+  "tags": {
+    "name": "Elangulam",
+    "name:ml": "എ‍ളങ്ങുളം",
+    "place": "village",
+    "wikidata": "Q5353367",
+    "wikipedia": "en:Elamgulam"
+  }
+},
+{
+  "type": "node",
+  "id": 2914404355,
+  "lat": 9.6852491,
+  "lon": 76.7026339,
+  "tags": {
+    "name": "Palakadu",
+    "name:en": "Palakadu",
+    "name:ml": "പാലാക്കാട്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2914448594,
+  "lat": 9.5982946,
+  "lon": 76.7311413,
+  "tags": {
+    "name": "Koorali",
+    "name:ml": "കൂടാളി",
+    "place": "village",
+    "postal_code": "686522",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2914649148,
+  "lat": 9.7554892,
+  "lon": 76.7012776,
+  "tags": {
+    "name": "Anthinad",
+    "name:en": "Anthinad",
+    "name:ml": "അന്തിനാട്",
+    "place": "village",
+    "postal_code": "686651",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q16868936",
+    "wikimedia_commons": "Category:Anthinad",
+    "wikipedia": "en:Anthinad"
+  }
+},
+{
+  "type": "node",
+  "id": 2921468688,
+  "lat": 9.6993383,
+  "lon": 76.8166368,
+  "tags": {
+    "name": "Teekoy",
+    "name:ml": "തീക്കോയി",
+    "place": "village",
+    "postal_code": "686580",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7694218",
+    "wikimedia_commons": "Category:Teekoy",
+    "wikipedia": "en:Teekoy"
+  }
+},
+{
+  "type": "node",
+  "id": 2921628470,
+  "lat": 9.6986164,
+  "lon": 76.8692482,
+  "tags": {
+    "name": "Vellikulam",
+    "name:ml": "വെള്ളികുളം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2921657284,
+  "lat": 9.6842748,
+  "lon": 76.8954501,
+  "tags": {
+    "name": "Vazhikadavu",
+    "name:ml": "വഴിക്കടവ്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2986116135,
+  "lat": 9.6425592,
+  "lon": 76.7074870,
+  "tags": {
+    "name": "Njandupara",
+    "name:en": "Njandupara",
+    "name:ml": "ഞണ്ടുപാറ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 2986116136,
+  "lat": 9.6387071,
+  "lon": 76.7160266,
+  "tags": {
+    "name": "Urulikunnam",
+    "name:en": "Urulikunnam",
+    "name:ml": "ഉരുളികുന്നം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3007217120,
+  "lat": 9.6629431,
+  "lon": 76.7477979,
+  "tags": {
+    "name": "ChathanKkulam",
+    "name:en": "Chathankulam",
+    "name:ml": "ചാത്തൻകുളം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3007217127,
+  "lat": 9.6425459,
+  "lon": 76.7344357,
+  "tags": {
+    "name": "Pampoly",
+    "name:en": "Pampoly",
+    "name:ml": "പാമ്പോലി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3009061748,
+  "lat": 9.6191014,
+  "lon": 76.7085675,
+  "tags": {
+    "name": "Chengalam",
+    "name:ml": "ചെങ്ങളം",
+    "place": "village",
+    "postal_code": "686585",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5091280",
+    "wikipedia": "en:Chengalam"
+  }
+},
+{
+  "type": "node",
+  "id": 3009061751,
+  "lat": 9.6271627,
+  "lon": 76.7141930,
+  "tags": {
+    "name": "Nayiplavu",
+    "name:en": "Nayiplavu",
+    "name:ml": "നായിപ്ലാവ്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3104118447,
+  "lat": 9.7233786,
+  "lon": 76.8086522,
+  "tags": {
+    "is_in:country": "india",
+    "is_in:district": "kottayam",
+    "is_in:state": "Kerala",
+    "name": "Thalanad",
+    "name:ml": "തലനാട്",
+    "place": "village",
+    "wikidata": "Q7709516",
+    "wikipedia": "en:Thalanadu"
+  }
+},
+{
+  "type": "node",
+  "id": 3177442202,
+  "lat": 9.7385938,
+  "lon": 76.7214815,
+  "tags": {
+    "name": "Areekkakunnu",
+    "name:en": "Areekkakunnu",
+    "name:ml": "അരീക്കകുന്ന്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3190301635,
+  "lat": 9.6134866,
+  "lon": 76.7230125,
+  "tags": {
+    "name": "Panthamakkal",
+    "name:ml": "പന്തമാക്കൽ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3190301639,
+  "lat": 9.6408428,
+  "lon": 76.7229528,
+  "tags": {
+    "name": "Srikrishnapuram",
+    "name:en": "Srikrishnapuram",
+    "name:ml": "ശ്രീകൃഷ്ണപുരം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3244448708,
+  "lat": 9.6094013,
+  "lon": 76.7017016,
+  "tags": {
+    "name": "Perumbara",
+    "name:en": "Perumbara",
+    "name:ml": "പെരുമ്പാറ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3283724782,
+  "lat": 9.5136114,
+  "lon": 76.7811803,
+  "tags": {
+    "name": "Valakkayam",
+    "name:ml": "വാളക്കയം",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 3283740346,
+  "lat": 9.5375542,
+  "lon": 76.7212024,
+  "tags": {
+    "alt_name": "Chakonpathal",
+    "name": "Chamampathal",
+    "name:ml": "ചാമംപതാൽ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3285869478,
+  "lat": 9.6370887,
+  "lon": 76.8182888,
+  "tags": {
+    "name": "Chennad",
+    "name:ml": "ചേന്നാട്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3285923261,
+  "lat": 9.5649006,
+  "lon": 76.8490162,
+  "tags": {
+    "name": "Chotti",
+    "name:ml": "ചോറ്റി",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3392759665,
+  "lat": 9.7512053,
+  "lon": 76.8211218,
+  "tags": {
+    "ele": "1036",
+    "name": "Illikkal Kallu",
+    "name:ml": "ഇല്ലിക്കൽകല്ല്",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 3753001462,
+  "lat": 9.8415188,
+  "lon": 76.9794457,
+  "tags": {
+    "name": "Kuravan Mala",
+    "name:ml": "കുറവൻ മല",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 3753001463,
+  "lat": 9.8455772,
+  "lon": 76.9740168,
+  "tags": {
+    "name": "Kurathi Mala",
+    "name:ml": "കുറത്തി മല",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 3797908340,
+  "lat": 9.5698050,
+  "lon": 76.8148617,
+  "tags": {
+    "name": "Podimattom",
+    "name:ml": "പൊടിമറ്റം",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3810992542,
+  "lat": 9.5128438,
+  "lon": 76.8882797,
+  "tags": {
+    "junction": "yes",
+    "name": "Amaravathi",
+    "name:ml": "അമരാവതി",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 3960116236,
+  "lat": 9.5650845,
+  "lon": 76.7307262,
+  "tags": {
+    "alt_name": "Vazhoor East",
+    "name": "Chenkal",
+    "name:ml": "ചെങ്കൽ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 3960117260,
+  "lat": 9.6912052,
+  "lon": 76.8440242,
+  "tags": {
+    "name": "Velathusseri",
+    "name:ml": "വേലത്തുശ്ശേരി",
+    "place": "village",
+    "wikidata": "Q101189580"
+  }
+},
+{
+  "type": "node",
+  "id": 4007415694,
+  "lat": 9.7910035,
+  "lon": 76.8537047,
+  "tags": {
+    "name": "Moolamattom",
+    "name:ml": "മൂലമറ്റം",
+    "place": "village",
+    "postal_code": "685589",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6907357",
+    "wikimedia_commons": "Category:Moolamattom",
+    "wikipedia": "en:Moolamattom"
+  }
+},
+{
+  "type": "node",
+  "id": 4009158823,
+  "lat": 9.7952426,
+  "lon": 76.8879338,
+  "tags": {
+    "name": "Kulamavu",
+    "name:ml": "കുളമാവ്",
+    "place": "village",
+    "postal_code": "685601",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4081008459,
+  "lat": 9.7986200,
+  "lon": 76.7999355,
+  "tags": {
+    "name": "Chakkikavu",
+    "name:ml": "ചക്കിക്കാവ്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 4391592330,
+  "lat": 9.5937113,
+  "lon": 76.7610403,
+  "tags": {
+    "name": "Thambalakad",
+    "name:ml": "തമ്പലക്കാട്",
+    "place": "village",
+    "wikidata": "Q7710043",
+    "wikipedia": "en:Thampalakad"
+  }
+},
+{
+  "type": "node",
+  "id": 4441825259,
+  "lat": 9.5313403,
+  "lon": 76.7846441,
+  "tags": {
+    "name": "Mannamplavu",
+    "name:ml": "മണ്ണംപ്ലാവ്",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 4443106104,
+  "lat": 9.5053541,
+  "lon": 76.7769662,
+  "tags": {
+    "name": "Pazhayidam",
+    "name:ml": "പഴയിടം",
+    "place": "village",
+    "postal_code": "686520",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4455273889,
+  "lat": 9.5649520,
+  "lon": 76.7556830,
+  "tags": {
+    "name": "Ponkunnam",
+    "name:ml": "പൊൻകുന്നം",
+    "name:ta": "பொன்குன்னம்",
+    "place": "town",
+    "postal_code": "686506",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7227871",
+    "wikimedia_commons": "Category:Ponkunnam",
+    "wikipedia": "en:Ponkunnam"
+  }
+},
+{
+  "type": "node",
+  "id": 4494263059,
+  "lat": 9.5932828,
+  "lon": 76.7143232,
+  "tags": {
+    "name": "Elampally, Neyyattusserry",
+    "place": "village",
+    "postal_code": "686503",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4528255179,
+  "lat": 9.5362381,
+  "lon": 76.7566035,
+  "tags": {
+    "alt_name": "Thekkethu Kavala",
+    "name": "Thekkethukavala",
+    "name:ml": "തെക്കേത്തുകവല",
+    "place": "village",
+    "postal_code": "686519",
+    "short_name": "T. Kavala",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4528255181,
+  "lat": 9.5288894,
+  "lon": 76.7843088,
+  "tags": {
+    "name": "Chirakkadavu",
+    "name:ml": "ചിറക്കടവ്",
+    "place": "village",
+    "postal_code": "686520",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4620515024,
+  "lat": 9.5063840,
+  "lon": 76.7965518,
+  "tags": {
+    "name": "Chenappady",
+    "name:ml": "ചേനപ്പാടി",
+    "place": "village",
+    "postal_code": "686520",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5091045",
+    "wikipedia": "en:Chenappady"
+  }
+},
+{
+  "type": "node",
+  "id": 4933526748,
+  "lat": 9.5134690,
+  "lon": 76.8106597,
+  "tags": {
+    "name": "Vizhikkathodu",
+    "name:ml": "വിഴിക്കത്തോട്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 6919662691,
+  "lat": 9.6714121,
+  "lon": 76.7813531,
+  "tags": {
+    "name": "Veyilkanampara",
+    "name:ml": "വെയില്‍കാണാംപാറ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618907,
+  "lat": 9.6671345,
+  "lon": 76.9959211,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618910,
+  "lat": 9.6851564,
+  "lon": 76.9637346,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618911,
+  "lat": 9.7073227,
+  "lon": 76.9161683,
+  "tags": {
+    "name": "Thavalappara Hill",
+    "name:ml": "തവളപ്പാറ മല",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618926,
+  "lat": 9.7070267,
+  "lon": 76.9795274,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618927,
+  "lat": 9.6886252,
+  "lon": 76.9207334,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618928,
+  "lat": 9.6689960,
+  "lon": 76.9282436,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618929,
+  "lat": 9.6487733,
+  "lon": 76.9390583,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618937,
+  "lat": 9.6509310,
+  "lon": 76.9959640,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618938,
+  "lat": 9.6244240,
+  "lon": 76.9896125,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618939,
+  "lat": 9.6169983,
+  "lon": 76.9764804,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618940,
+  "lat": 9.5977456,
+  "lon": 76.9436502,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7762618941,
+  "lat": 9.6129363,
+  "lon": 76.9528770,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763939044,
+  "lat": 9.6618886,
+  "lon": 76.8934822,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763939045,
+  "lat": 9.6262222,
+  "lon": 76.8627119,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763939046,
+  "lat": 9.6154327,
+  "lon": 76.8588495,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763939047,
+  "lat": 9.6399307,
+  "lon": 76.8620681,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763946568,
+  "lat": 9.5273903,
+  "lon": 76.9731974,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763946569,
+  "lat": 9.5362992,
+  "lon": 76.9668674,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763946570,
+  "lat": 9.5617763,
+  "lon": 76.9903421,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7763946571,
+  "lat": 9.5511964,
+  "lon": 76.9654512,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7870940982,
+  "lat": 9.6024607,
+  "lon": 76.9375332,
+  "tags": {
+    "description": "Camp Ground",
+    "ele": "1250",
+    "leaf_cycle": "mixed",
+    "leaf_type": "mixed",
+    "name": "MalaManda, the Mountain Camp",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 7973427986,
+  "lat": 9.5068000,
+  "lon": 76.8854228,
+  "tags": {
+    "name": "Pulikkunnu",
+    "name:ml": "പുലിക്കുന്ന്",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 7973427987,
+  "lat": 9.5186484,
+  "lon": 76.8899370,
+  "tags": {
+    "name": "Karinilam",
+    "name:ml": "കരിനിലം",
+    "place": "hamlet",
+    "postal_code": "686513",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 7973427988,
+  "lat": 9.5335686,
+  "lon": 76.8860779,
+  "tags": {
+    "name": "Puthenchantha",
+    "name:ml": "പുത്തൻചന്ത",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 8157554069,
+  "lat": 9.7109609,
+  "lon": 76.8486766,
+  "tags": {
+    "name": "Marmala",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 8247213199,
+  "lat": 9.5560921,
+  "lon": 76.8612244,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "CHITTADY;Chittady",
+    "name:ml": "ചിറ്റടി",
+    "place": "hamlet",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 8872571845,
+  "lat": 9.8865133,
+  "lon": 76.7464444,
+  "tags": {
+    "name": "thommante mala",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 9177915972,
+  "lat": 9.5841147,
+  "lon": 76.8854329,
+  "tags": {
+    "name": "Koottickal",
+    "name:ml": "കൂട്ടിക്കൽ",
+    "place": "village",
+    "postal_code": "686514",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 9595217574,
+  "lat": 9.7083881,
+  "lon": 76.7615709,
+  "tags": {
+    "addr:state": "Kerala",
+    "country": "IN",
+    "description": "May not be the exact location.",
+    "district": "Kottayam",
+    "name": "Plassanal",
+    "name:ml": "പ്ലാശനാൽ",
+    "place": "village",
+    "postal_code": "686579"
+  }
+},
+{
+  "type": "node",
+  "id": 10620275838,
+  "lat": 9.7657827,
+  "lon": 76.8018258,
+  "tags": {
+    "name": "Nellappara",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 10620275839,
+  "lat": 9.7853930,
+  "lon": 76.7994450,
+  "tags": {
+    "name": "Mechal",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 10857589007,
+  "lat": 9.5029754,
+  "lon": 76.8861842,
+  "tags": {
+    "name": "Pulikkunnu Top",
+    "name:ml": "പുലിക്കുന്ന് ടോപ്പ്",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 10857686823,
+  "lat": 9.5735294,
+  "lon": 76.8974332,
+  "tags": {
+    "name": "Kokkayar",
+    "name:ml": "കൊക്കയാർ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 10857686826,
+  "lat": 9.6180123,
+  "lon": 76.8888306,
+  "tags": {
+    "name": "Yendayar",
+    "name:ml": "ഏന്തയാർ",
+    "place": "village",
+    "postal_code": "686514",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 10857686827,
+  "lat": 9.5983606,
+  "lon": 76.8961739,
+  "tags": {
+    "name": "Wembley",
+    "name:ml": "വെംബ്ലി",
+    "place": "hamlet",
+    "postal_code": "686514",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 10857686828,
+  "lat": 9.6340680,
+  "lon": 76.8955539,
+  "tags": {
+    "name": "Elamkadu",
+    "name:ml": "ഇളംകാട്",
+    "place": "village",
+    "postal_code": "686514",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 10860357974,
+  "lat": 9.5384181,
+  "lon": 76.8931276,
+  "tags": {
+    "name": "34th Mile",
+    "name:ml": "34-ാം മൈൽ",
+    "place": "hamlet"
+  }
+},
+{
+  "type": "node",
+  "id": 10881675390,
+  "lat": 9.7399604,
+  "lon": 76.8972010,
+  "tags": {
+    "name": "Uluppooni",
+    "name:ml": "ഉളുപ്പൂണി",
+    "place": "hamlet",
+    "wikidata": "Q101191335"
+  }
+},
+{
+  "type": "node",
+  "id": 11014642463,
+  "lat": 9.6963702,
+  "lon": 76.7095164,
+  "tags": {
+    "name": "Kizhaparayar",
+    "name:en": "Kizhaparayar",
+    "name:ml": "കിഴപറയാർ",
+    "place": "village",
+    "postal_code": "686578",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 11014642464,
+  "lat": 9.6835881,
+  "lon": 76.7226556,
+  "tags": {
+    "name": "Edamattom",
+    "name:en": "Edamattom",
+    "name:ml": "ഇടമറ്റം",
+    "place": "village",
+    "postal_code": "686578",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 11784913211,
+  "lat": 9.5490453,
+  "lon": 76.8402639,
+  "tags": {
+    "name": "Edakkunnam",
+    "place": "village",
+    "postal_code": "686512",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5335667"
+  }
+},
+{
+  "type": "node",
+  "id": 13811878645,
+  "lat": 9.7637791,
+  "lon": 76.8272960,
+  "tags": {
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 13811927639,
+  "lat": 9.8628479,
+  "lon": 76.9356894,
+  "tags": {
+    "ele": "1034",
+    "name": "Kuyili Mala",
+    "natural": "peak"
+  }
+},
+{
+  "type": "node",
+  "id": 14419820601,
+  "lat": 9.7726851,
+  "lon": 76.7960538,
+  "tags": {
+    "name": "Kadavupuzha",
+    "place": "hamlet"
+  }
+}
+
+  ]
+}
