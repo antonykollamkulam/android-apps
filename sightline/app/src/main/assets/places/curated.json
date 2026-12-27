@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Pezhakkappilly",
+    "subtitle": "Village · Muvattupuzha, Ernakulam",
+    "lat": 10.0198565,
+    "lon": 76.5616964,
+    "kind": "place"
+  },
+  {
+    "name": "Pezhumpara",
+    "subtitle": "Village · Ranni, Pathanamthitta",
+    "lat": 9.3406208,
+    "lon": 76.8526059,
+    "kind": "place"
+  },
+  {
+    "name": "Vagamon",
+    "subtitle": "Hill station · Idukki",
+    "lat": 9.6885988,
+    "lon": 76.9068551,
+    "kind": "place"
+  }
+]
