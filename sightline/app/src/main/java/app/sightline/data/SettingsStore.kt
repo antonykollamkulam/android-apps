@@ -52,7 +52,7 @@ class SettingsStore(context: Context) {
         showSunMoonArcs = prefs.getBoolean("show_sun_moon", true),
         showRangeRings = prefs.getBoolean("show_range_rings", false),
         showViewshedRadar = prefs.getBoolean("show_radar", false),
-        panoramaBlend = prefs.getFloat("panorama_blend", 0.0f).coerceIn(0f, 1f),
+        panoramaBlend = prefs.getFloat("panorama_blend", 0.0f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.0f,
         hapticsEnabled = prefs.getBoolean("haptics", true),
         autoCheckUpdates = prefs.getBoolean("auto_updates", true),
         lastUpdateCheckMs = prefs.getLong("last_update_check", 0L),
@@ -60,10 +60,13 @@ class SettingsStore(context: Context) {
     )
 
     fun save(s: UserSettings) {
+        val safeHeading = if (s.headingOffsetDeg.isFinite()) s.headingOffsetDeg else 0.0
+        val safePitch = if (s.pitchOffsetDeg.isFinite()) s.pitchOffsetDeg else 0.0
+        val safeBlend = if (s.panoramaBlend.isFinite()) s.panoramaBlend.coerceIn(0f, 1f) else 0.0f
         prefs.edit()
             .putString("google_api_key", s.googlePlacesApiKey.trim())
-            .putLong("heading_offset", java.lang.Double.doubleToRawLongBits(s.headingOffsetDeg))
-            .putLong("pitch_offset", java.lang.Double.doubleToRawLongBits(s.pitchOffsetDeg))
+            .putLong("heading_offset", java.lang.Double.doubleToRawLongBits(safeHeading))
+            .putLong("pitch_offset", java.lang.Double.doubleToRawLongBits(safePitch))
             .putString("cal_note", s.calibrationNote)
             .putBoolean("use_imperial", s.useImperial)
             .putBoolean("use_magnetic_north", s.useMagneticNorth)
@@ -73,7 +76,7 @@ class SettingsStore(context: Context) {
             .putBoolean("show_sun_moon", s.showSunMoonArcs)
             .putBoolean("show_range_rings", s.showRangeRings)
             .putBoolean("show_radar", s.showViewshedRadar)
-            .putFloat("panorama_blend", s.panoramaBlend)
+            .putFloat("panorama_blend", safeBlend)
             .putBoolean("haptics", s.hapticsEnabled)
             .putBoolean("auto_updates", s.autoCheckUpdates)
             .putLong("last_update_check", s.lastUpdateCheckMs)

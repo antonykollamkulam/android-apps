@@ -51,9 +51,30 @@ class PanoramaData(
         return horizonDistanceM[idx].toDouble()
     }
 
-    /** Fast O(1) visibility check: is a landmark at (bearing, apparentElev) visible above nearer ridges? */
+    /** Fast O(1) visibility check: checks every nearer ridge band AND the overall horizon! */
     fun isLikelyVisible(bearingDeg: Double, apparentElevationDeg: Double, distanceM: Double, toleranceDeg: Double = 0.35): Boolean {
         if (!hasTerrain) return true
+        val w = wrap360(bearingDeg) / stepDeg
+        val i0 = floor(w).toInt() % azimuthCount
+        val i1 = (i0 + 1) % azimuthCount
+        val frac = w - floor(w)
+
+        // Check every closer band whose outer edge is strictly in front of the target
+        val bandMaxRanges = PanoramaEngine.BAND_MAX_RANGES_M
+        for (b in bandElevationsDeg.indices) {
+            if (bandMaxRanges[b] < distanceM * 0.97) {
+                val e0 = bandElevationsDeg[b][i0]
+                val e1 = bandElevationsDeg[b][i1]
+                val bandEl = when {
+                    e0.isNaN() && e1.isNaN() -> continue
+                    e0.isNaN() -> e1.toDouble()
+                    e1.isNaN() -> e0.toDouble()
+                    else -> e0 + (e1 - e0) * frac
+                }
+                if (apparentElevationDeg < bandEl - toleranceDeg) return false
+            }
+        }
+
         val hDist = horizonDistanceAt(bearingDeg)
         if (distanceM <= hDist * 1.03) return true
         val hElev = horizonAt(bearingDeg)
@@ -74,42 +95,69 @@ class PanoramaData(
         sb.append("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 $width $height" width="$width" height="$height">""").append('\n')
         sb.append("""  <rect width="$width" height="$height" fill="#0B1218"/>""").append('\n')
 
-        val minElev = -15.0
-        val maxElev = 35.0
+        var minObserved = -12.0
+        var maxObserved = 28.0
+        for (band in bandElevationsDeg) {
+            for (el in band) {
+                if (!el.isNaN()) {
+                    if (el - 3.0 < minObserved) minObserved = (el - 3.0).coerceAtLeast(-45.0)
+                    if (el + 5.0 > maxObserved) maxObserved = (el + 5.0).coerceAtMost(60.0)
+                }
+            }
+        }
+        val minElev = minObserved
+        val maxElev = maxObserved
         fun xForAz(az: Double) = (wrap360(az) / 360.0) * width
         fun yForEl(el: Double) = height - ((el - minElev) / (maxElev - minElev)).coerceIn(0.0, 1.0) * (height - 90.0) - 50.0
+        fun fmt(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
 
         // Horizon 0° reference line
         val y0 = yForEl(0.0)
-        sb.append("""  <line x1="0" y1="%.1f" x2="$width" y2="%.1f" stroke="#2D4A62" stroke-dasharray="6,6" stroke-width="1"/>""".format(y0, y0)).append('\n')
+        sb.append("""  <line x1="0" y1="${fmt(y0)}" x2="$width" y2="${fmt(y0)}" stroke="#2D4A62" stroke-dasharray="6,6" stroke-width="1"/>""").append('\n')
 
         // Cardinal grid lines
         val cardinals = listOf(0 to "N", 45 to "NE", 90 to "E", 135 to "SE", 180 to "S", 225 to "SW", 270 to "W", 315 to "NW")
         for ((az, name) in cardinals) {
             val x = xForAz(az.toDouble())
-            sb.append("""  <line x1="%.1f" y1="50" x2="%.1f" y2="${height - 45}" stroke="#1E3142" stroke-width="1"/>""".format(x, x)).append('\n')
-            sb.append("""  <text x="%.1f" y="${height - 16}" fill="#8BA4B8" font-family="sans-serif" font-size="18" text-anchor="middle">$name (${az}°)</text>""".format(x)).append('\n')
+            sb.append("""  <line x1="${fmt(x)}" y1="50" x2="${fmt(x)}" y2="${height - 45}" stroke="#1E3142" stroke-width="1"/>""").append('\n')
+            sb.append("""  <text x="${fmt(x)}" y="${height - 16}" fill="#8BA4B8" font-family="sans-serif" font-size="18" text-anchor="middle">$name (${az}°)</text>""").append('\n')
         }
 
-        // Render 5 ridge layers back-to-front
+        // Render 5 ridge layers back-to-front, splitting cleanly across NaN gaps
         val fills = arrayOf("#172736", "#1D3245", "#243D54", "#2B4863", "#101B26")
         val strokes = arrayOf("#5891C2", "#6FA9D9", "#8BC0EC", "#A7D5FA", "#C4E6FF")
         for (b in bandElevationsDeg.indices) {
             val band = bandElevationsDeg[b]
             val pts = StringBuilder()
-            pts.append("0,$height ")
-            var any = false
+            var segStartX = 0.0
+            var segLastX = 0.0
+            var inSeg = false
+
+            fun flushSegment() {
+                if (!inSeg) return
+                pts.append("${fmt(segLastX)},$height ${fmt(segStartX)},$height")
+                sb.append("""  <polygon points="$pts" fill="${fills[b]}" stroke="${strokes[b]}" stroke-width="1.3" fill-opacity="0.72"/>""").append('\n')
+                pts.setLength(0)
+                inSeg = false
+            }
+
             for (i in 0 until azimuthCount) {
                 val el = band[i]
-                if (!el.isNaN()) {
-                    any = true
-                    pts.append("%.1f,%.1f ".format(xForAz(i * stepDeg), yForEl(el.toDouble())))
+                if (el.isNaN()) {
+                    flushSegment()
+                    continue
                 }
+                val x = xForAz(i * stepDeg)
+                val y = yForEl(el.toDouble())
+                if (!inSeg) {
+                    segStartX = x
+                    pts.append("${fmt(x)},$height ")
+                    inSeg = true
+                }
+                pts.append("${fmt(x)},${fmt(y)} ")
+                segLastX = x
             }
-            if (any) {
-                pts.append("$width,$height")
-                sb.append("""  <polygon points="$pts" fill="${fills[b]}" stroke="${strokes[b]}" stroke-width="1.3" fill-opacity="0.72"/>""").append('\n')
-            }
+            flushSegment()
         }
 
         // Peak labels
@@ -117,13 +165,13 @@ class PanoramaData(
             val x = xForAz(lbl.bearingDeg)
             val y = yForEl(lbl.elevationDeg)
             val ly = (y - 34.0).coerceAtLeast(32.0)
-            sb.append("""  <line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#58B4FF" stroke-width="1"/>""".format(x, y, x, ly + 4)).append('\n')
-            sb.append("""  <circle cx="%.1f" cy="%.1f" r="3" fill="#58B4FF"/>""".format(x, y)).append('\n')
-            val safeName = lbl.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            sb.append("""  <text x="%.1f" y="%.1f" fill="#F0F6FC" font-family="sans-serif" font-size="14" text-anchor="middle">$safeName (${lbl.elevationM.toInt()}m)</text>""".format(x, ly)).append('\n')
+            sb.append("""  <line x1="${fmt(x)}" y1="${fmt(y)}" x2="${fmt(x)}" y2="${fmt(ly + 4)}" stroke="#58B4FF" stroke-width="1"/>""").append('\n')
+            sb.append("""  <circle cx="${fmt(x)}" cy="${fmt(y)}" r="3" fill="#58B4FF"/>""").append('\n')
+            val safeName = lbl.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+            sb.append("""  <text x="${fmt(x)}" y="${fmt(ly)}" fill="#F0F6FC" font-family="sans-serif" font-size="14" text-anchor="middle">$safeName (${lbl.elevationM.toInt()}m)</text>""").append('\n')
         }
 
-        val safeTitle = title.replace("&", "&amp;").replace("<", "&lt;")
+        val safeTitle = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         sb.append("""  <text x="24" y="34" fill="#FFFFFF" font-family="sans-serif" font-size="22" font-weight="bold">Sightline 360° Panorama · $safeTitle</text>""").append('\n')
         sb.append("</svg>\n")
         return sb.toString()
@@ -139,28 +187,22 @@ data class PanoramaSvgLabel(
 
 object PanoramaEngine {
     // 5 bands ordered FAR -> NEAR for back-to-front painter's algorithm rendering!
-    private val BAND_MAX_RANGES_M = doubleArrayOf(
+    internal val BAND_MAX_RANGES_M = doubleArrayOf(
         110_000.0, // Band 0: Ultra-far skyline (45 - 110 km)
         45_000.0,  // Band 1: Far mountain range (18 - 45 km)
         18_000.0,  // Band 2: Mid range (6 - 18 km)
         6_000.0,   // Band 3: Near ridge (1.8 - 6 km)
-        1_800.0,   // Band 4: Foreground slope (0.12 - 1.8 km)
-    )
-    private val BAND_MIN_RANGES_M = doubleArrayOf(
-        45_000.0,
-        18_000.0,
-        6_000.0,
-        1_800.0,
-        120.0,
+        1_800.0,   // Band 4: Foreground slope (0.06 - 1.8 km)
     )
 
     // Precomputed distance rings (logarithmic spacing for speed + high near-ridge fidelity)
     private val SAMPLE_DISTANCES_M: DoubleArray = run {
-        val list = ArrayList<Double>(96)
-        var d = 120.0
+        val list = ArrayList<Double>(100)
+        var d = 60.0
         while (d <= 110_000.0) {
             list += d
             d = when {
+                d < 200.0 -> d + 40.0
                 d < 600.0 -> d + 75.0
                 d < 2_000.0 -> d + 140.0
                 d < 6_000.0 -> d + 280.0

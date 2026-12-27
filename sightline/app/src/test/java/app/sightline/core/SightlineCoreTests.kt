@@ -11,6 +11,7 @@ import app.sightline.core.geo.LatLon
 import app.sightline.core.geo.LatLonHeight
 import app.sightline.core.geo.PanoramaEngine
 import app.sightline.core.geo.Quat
+import app.sightline.core.geo.ScreenEdge
 import app.sightline.core.geo.Vec3
 import app.sightline.core.geo.analyzeLos
 import app.sightline.core.geo.apparentElevationDeg
@@ -18,6 +19,8 @@ import app.sightline.core.geo.basisFromPose
 import app.sightline.core.geo.computeDisplayedHorizontalFovDeg
 import app.sightline.core.geo.curvatureRefractionDropM
 import app.sightline.core.geo.directGeodesic
+import app.sightline.core.geo.edgeAnchor
+import app.sightline.core.geo.formatLatLon
 import app.sightline.core.geo.inverseGeodesic
 import app.sightline.core.geo.projectDirection
 import app.sightline.core.geo.projectEnu
@@ -37,6 +40,7 @@ import app.sightline.net.AppUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -292,5 +296,172 @@ class SightlineCoreTests {
         assertEquals(0f, TerrariumTile.decodeRgb(128, 0, 0), 0.01f)
         // 1000 m -> 33768 -> R=131, G=232, B=0
         assertEquals(1000f, TerrariumTile.decodeRgb(131, 232, 0), 0.01f)
+    }
+
+    @Test
+    fun sightline3dDotsFormDistinctPerspectiveRunway() {
+        val flatDem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double) = 500.0
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Flat"
+        }
+        val obs = LatLonHeight(10.0, 76.0, 501.5)
+        val targetLl = directGeodesic(obs.latLon, 0.0, 10_000.0)
+        val target = LatLonHeight(targetLl.latitude, targetLl.longitude, 500.0)
+        val los = analyzeLos(obs, target, flatDem)
+        val dots = sample3dSightline(obs, target, los, steps = 30)
+        val basis = basisFromPose(CameraPose(0.0, 0.0, 0.0, 54.0))
+        val projectedYs = dots.map { projectEnu(it.enu, basis, 1080f, 2400f) }
+            .filter { it.onScreen }
+            .map { it.y }
+        assertTrue("Expected at least 10 visible 3D dots, got ${projectedYs.size}", projectedYs.size >= 10)
+        val verticalSpreadPx = (projectedYs.maxOrNull()!! - projectedYs.minOrNull()!!)
+        assertTrue("3D sightline dots must form a receding perspective runway (spread=${verticalSpreadPx}px)", verticalSpreadPx > 120f)
+    }
+
+    @Test
+    fun panoramaVisibilityRejectsValleyTownBehindNearHillEvenWithTallerFarPeak() {
+        // Observer at 500m looking North:
+        // - Near hill at 1.2 km rises to 620 m (~ +5.7 deg)
+        // - Valley town at 4.0 km sits at 500 m (~ 0 deg) -> MUST BE HIDDEN behind the 1.2 km hill!
+        // - Far tall mountain at 30 km rises to 4500 m (~ +7.5 deg) -> taller than near hill!
+        val dem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double): Double {
+                val d = inverseGeodesic(LatLon(10.0, 76.0), LatLon(latitude, longitude)).distanceM
+                return when {
+                    d in 900.0..1500.0 -> 620.0
+                    d in 29_400.0..30_600.0 -> 4500.0
+                    else -> 500.0
+                }
+            }
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Test"
+        }
+        val obs = LatLonHeight(10.0, 76.0, 501.5)
+        val pano = PanoramaEngine.compute(obs, dem, azimuthCount = 180)
+        val townAppElev = apparentElevationDeg(obs.elevationM, 500.0, 4_000.0)
+        assertFalse(
+            "Valley town at 4 km behind 1.2 km hill must NOT be marked visible even with tall 30 km peak behind it!",
+            pano.isLikelyVisible(0.0, townAppElev, 4_000.0),
+        )
+        val farPeakAppElev = apparentElevationDeg(obs.elevationM, 4500.0, 30_000.0)
+        assertTrue(
+            "Far 4500 m mountain rising above the near hill must be visible!",
+            pano.isLikelyVisible(0.0, farPeakAppElev, 30_000.0),
+        )
+    }
+
+    @Test
+    fun edgeAnchorRespectsTelephotoNarrowFov() {
+        // 4x telephoto zoom (~14 deg horizontal FOV): target 9 deg right of center is off-screen to the RIGHT,
+        // NOT TOP/BOTTOM!
+        val basis = basisFromPose(CameraPose(100.0, 0.0, 0.0, 14.0))
+        val hit = projectDirection(109.0, 0.0, basis, 1080f, 2400f, 10_000.0)
+        assertFalse("Target 9° off center should be off-screen at 14° FOV", hit.onScreen)
+        val anchor = edgeAnchor(hit, 1080f, 2400f, 100.0, 109.0)
+        assertEquals(ScreenEdge.RIGHT, anchor.edge)
+    }
+
+    @Test
+    fun shareParserHandlesNullIslandGeoAndTrailingPunctuationAndIgnoresDdm() {
+        val geoNullIsland = ShareParser.parse("geo:0,0?q=9.57103,76.7756(Pezhathamavu%20Home)")
+        assertNotNull(geoNullIsland)
+        assertEquals(9.57103, geoNullIsland!!.latitude!!, 1e-5)
+        assertEquals(76.7756, geoNullIsland.longitude!!, 1e-5)
+        assertEquals("Pezhathamavu Home", geoNullIsland.label)
+
+        val geoNullZero = ShareParser.parse("geo:0.0,0.0?z=15&q=9.75121%2C76.8211(Illikkal+Kallu)")
+        assertNotNull(geoNullZero)
+        assertEquals(9.75121, geoNullZero!!.latitude!!, 1e-5)
+        assertEquals("Illikkal Kallu", geoNullZero.label)
+
+        val shortLink = ShareParser.parse("Meet me here: http://maps.app.goo.gl/AbCdEf12345).")
+        assertNotNull(shortLink)
+        assertEquals("https://maps.app.goo.gl/AbCdEf12345", shortLink!!.shortUrlToResolve)
+
+        // DDM minutes format must not be misparsed as decimal degrees
+        assertNull(ShareParser.parse("9° 34.26' N, 76° 46.54' E"))
+    }
+
+    @Test
+    fun gpxCodecParsesSelfClosingWptAndCdataAndApos() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <gpx version="1.1">
+              <wpt lat="9.50" lon="76.50"/>
+              <wpt lat="9.75121" lon="76.82110">
+                <ele>1036.0</ele>
+                <name><![CDATA[Antony's Peak & View]]></name>
+                <desc>St. Thomas&apos; Ridge</desc>
+                <type>PEAK</type>
+              </wpt>
+            </gpx>
+        """.trimIndent()
+        val wpts = GpxCodec.importGpx(xml)
+        assertEquals(2, wpts.size)
+        assertEquals("Imported Pin", wpts[0].name)
+        assertEquals(9.50, wpts[0].latitude, 1e-5)
+        assertEquals("Antony's Peak & View", wpts[1].name)
+        assertEquals("St. Thomas' Ridge", wpts[1].description)
+        assertEquals("PEAK", wpts[1].category)
+        assertEquals(1036.0, wpts[1].elevationM!!, 0.1)
+
+        // Round-trip apostrophe escaping
+        val exported = GpxCodec.exportGpx(listOf(wpts[1]))
+        val reimported = GpxCodec.importGpx(exported)
+        assertEquals(1, reimported.size)
+        assertEquals("Antony's Peak & View", reimported[0].name)
+        assertEquals("St. Thomas' Ridge", reimported[0].description)
+    }
+
+    @Test
+    fun fuzzySearchHandlesUnicodeScriptsPhoneticDoubledVowelsAndWordTypos() {
+        val places = listOf(
+            IndexedPlace("1", "Poonjar", "Town · Kottayam", 9.67, 76.82, 120.0, PlaceKind.PLACE),
+            IndexedPlace("2", "Mount Everest", "Peak · Himalaya", 27.9881, 86.925, 8848.0, PlaceKind.PEAK),
+            IndexedPlace("3", "ഇല്ലിക്കൽ കല്ല്", "Peak · Kottayam", Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, 1036.0, PlaceKind.PEAK),
+        )
+        // Non-matching Malayalam query must NOT match English entries
+        val nonMatch = FuzzySearch.search("കൊച്ചി", places, LatLon(9.7, 76.8))
+        assertTrue("Unrelated non-Latin query must return empty, got $nonMatch", nonMatch.isEmpty())
+
+        // Doubled vowel phonetic collapse: "Punjar" -> "Poonjar"
+        val punjarHits = FuzzySearch.search("Punjar", places, LatLon(9.7, 76.8))
+        assertTrue(punjarHits.isNotEmpty())
+        assertEquals("Poonjar", punjarHits.first().place.name)
+
+        // Word-level edit distance: "everst" -> "Mount Everest"
+        val everestHits = FuzzySearch.search("everst", places, LatLon(9.7, 76.8))
+        assertTrue(everestHits.isNotEmpty())
+        assertEquals("Mount Everest", everestHits.first().place.name)
+    }
+
+    @Test
+    fun appUpdaterFiltersPrereleasesParsesBoldShaAndPrefersReleaseApk() {
+        assertTrue(AppUpdater.compareSemver("2.0.3", "2.0.3-beta.1") > 0)
+        assertTrue(AppUpdater.compareSemver("2.0.3-beta.2", "2.0.3-beta.1") > 0)
+
+        val mockJson = """
+            [
+              {"tag_name":"sightline-v9.0.0-beta.1","name":"Beta","draft":false,"prerelease":true,"body":"","html_url":"https://x","assets":[{"name":"Sightline-beta.apk","browser_download_url":"https://x/b.apk","size":100}]},
+              {"tag_name":"sightline-v2.0.3","name":"Sightline 2.0.3","draft":false,"prerelease":false,"body":"**SHA-256:** `abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789`","html_url":"https://x","assets":[
+                {"name":"Sightline-v2.0.3-debug.apk","browser_download_url":"https://x/debug.apk","size":4000},
+                {"name":"Sightline-v2.0.3-release.apk","browser_download_url":"https://x/release.apk","size":5000}
+              ]}
+            ]
+        """.trimIndent()
+        val rel = AppUpdater.findLatestSightlineRelease(mockJson)
+        assertNotNull(rel)
+        assertEquals("2.0.3", rel!!.versionName)
+        assertEquals("https://x/release.apk", rel.apkDownloadUrl)
+        assertEquals("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789", rel.expectedSha256)
+    }
+
+    @Test
+    fun formatLatLonHandlesAllFourHemispheres() {
+        assertEquals("9.5710°N, 76.7756°E", formatLatLon(9.5710, 76.7756, 4))
+        assertEquals("33.8688°S, 151.2093°E", formatLatLon(-33.8688, 151.2093, 4))
+        assertEquals("37.7749°N, 122.4194°W", formatLatLon(37.7749, -122.4194, 4))
+        assertEquals("22.9068°S, 43.1729°W", formatLatLon(-22.9068, -43.1729, 4))
     }
 }

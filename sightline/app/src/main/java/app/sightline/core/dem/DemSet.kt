@@ -46,7 +46,7 @@ class DemTile(
      * of failing the whole cell. Returns null only if all 4 corners are void.
      */
     fun sample(lat: Double, lon: Double): Double? {
-        if (!contains(lat, lon)) return null
+        if (rows < 2 || cols < 2 || !contains(lat, lon)) return null
         val rf = (lat - minLat) / dLat
         val cf = (lon - minLon) / dLon
         val r0 = floor(rf).toInt().coerceIn(0, rows - 2)
@@ -95,10 +95,11 @@ class TerrariumTile(
 
     fun contains(lat: Double, lon: Double): Boolean {
         if (lat < -85.05 || lat > 85.05) return false
+        val maxIdx = (1 shl zoom) - 1
         val x = ((lon + 180.0) / 360.0) * n
         val latRad = Math.toRadians(lat)
         val y = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / 2.0 * n
-        return floor(x).toInt() == tileX && floor(y).toInt() == tileY
+        return floor(x).toInt().coerceIn(0, maxIdx) == tileX && floor(y).toInt().coerceIn(0, maxIdx) == tileY
     }
 
     fun sample(lat: Double, lon: Double): Double? {
@@ -157,20 +158,24 @@ class TerrariumTile(
  */
 class DemSet(initialTiles: List<DemTile> = emptyList()) : ElevationSource {
     private val sldemTiles: List<DemTile> = initialTiles.sortedBy { it.resolutionM }
-    private val terrariumTiles = CopyOnWriteArrayList<TerrariumTile>()
+    private val terrariumOrder = java.util.concurrent.ConcurrentLinkedQueue<Long>()
     private val terrariumIndex = java.util.concurrent.ConcurrentHashMap<Long, TerrariumTile>()
 
     fun addTerrariumTile(tile: TerrariumTile) {
         val key = tileKey(tile.zoom, tile.tileX, tile.tileY)
         if (terrariumIndex.putIfAbsent(key, tile) == null) {
-            terrariumTiles.add(tile)
+            terrariumOrder.add(key)
+            while (terrariumIndex.size > MAX_IN_MEMORY_TERRARIUM_TILES) {
+                val oldest = terrariumOrder.poll() ?: break
+                terrariumIndex.remove(oldest)
+            }
         }
     }
 
     fun hasTerrariumTile(zoom: Int, tx: Int, ty: Int): Boolean =
         terrariumIndex.containsKey(tileKey(zoom, tx, ty))
 
-    fun terrariumTileCount(): Int = terrariumTiles.size
+    fun terrariumTileCount(): Int = terrariumIndex.size
     fun sldemTileCount(): Int = sldemTiles.size
 
     override fun sample(latitude: Double, longitude: Double): Double? {
@@ -216,6 +221,7 @@ class DemSet(initialTiles: List<DemTile> = emptyList()) : ElevationSource {
     }
 
     companion object {
+        private const val MAX_IN_MEMORY_TERRARIUM_TILES = 128
         private val TERRARIUM_ZOOMS = intArrayOf(12, 11, 10, 9, 8)
 
         private fun tileKey(z: Int, x: Int, y: Int): Long =

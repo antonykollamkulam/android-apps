@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,16 +41,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FilterCenterFocus
 import androidx.compose.material.icons.outlined.Flight
-import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
@@ -57,6 +60,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -102,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.sightline.core.geo.LatLon
 import app.sightline.core.geo.ScreenEdge
@@ -115,7 +120,6 @@ import app.sightline.core.geo.inverseGeodesic
 import app.sightline.core.geo.occlusionPhrase
 import app.sightline.core.geo.projectDirection
 import app.sightline.core.geo.projectEnu
-import app.sightline.core.geo.signedDeltaDegrees
 import app.sightline.core.geo.turnGuidance
 import app.sightline.core.search.PlaceKind
 import app.sightline.ui.components.CompassTape
@@ -141,13 +145,20 @@ fun CameraScreen(
     vm: SightlineViewModel,
     onLaunchVoiceSearch: () -> Unit,
     onPickPhotoForId: () -> Unit,
+    onRequestPermissions: () -> Unit,
 ) {
     val context = LocalContext.current
     val palette = LocalSightlinePalette.current
     val density = LocalDensity.current
     val previewRef = remember { mutableStateOf<PreviewView?>(null) }
+    var toolsExpanded by remember { mutableStateOf(false) }
 
     val latestState by rememberUpdatedState(state)
+    val latestToolsExpanded by rememberUpdatedState(toolsExpanded)
+
+    BackHandler(enabled = toolsExpanded) {
+        toolsExpanded = false
+    }
 
     // Compute live projection for active target
     val target = state.target
@@ -171,6 +182,42 @@ fun CameraScreen(
     // Any virtual teleport OR virtual altitude lift (> 5m, e.g. Lift Over Ridge) switches into the
     // immersive 3D PeakFinder mountain world so you actually see over the hills instead of your room!
     val isTeleportWorld = (state.observer.isTeleported || state.observer.altitudeBoostM > 5.0) && !state.flight.active && !state.demoMode
+    val purePanorama = isTeleportWorld || state.settings.panoramaBlend >= 0.98f || (!state.showCamera && !state.demoMode)
+
+    LaunchedEffect(purePanorama, state.showCamera, state.demoMode) {
+        vm.onLiveCameraActiveChanged(!purePanorama && state.showCamera && !state.demoMode)
+    }
+
+    // Precompute combined mid-range ridge array outside Canvas draw loop (zero per-frame allocation)
+    val midBand = remember(state.panorama) {
+        val pano = state.panorama ?: return@remember null
+        FloatArray(pano.azimuthCount) { i ->
+            val b2 = pano.bandElevationsDeg[2][i]
+            val b3 = pano.bandElevationsDeg[3][i]
+            when {
+                b2.isNaN() -> b3
+                b3.isNaN() -> b2
+                else -> maxOf(b2, b3)
+            }
+        }
+    }
+
+    // Consistent density-scaled geometry for Target Callout (shared by both label reservation and 2I rendering!)
+    val calloutWidthPx = with(density) { 196.dp.toPx() }
+    val calloutHeightPx = with(density) { 58.dp.toPx() }
+    val calloutMarginPx = with(density) { 12.dp.toPx() }
+    val calloutYOffsetPx = with(density) { 74.dp.toPx() }
+    val targetCalloutPos = if (target != null && targetHit != null && targetHit.onScreen) {
+        val tx = (targetHit.x - calloutWidthPx / 2f).coerceIn(
+            calloutMarginPx,
+            (state.viewportW - calloutWidthPx - calloutMarginPx).coerceAtLeast(calloutMarginPx),
+        )
+        val ty = (targetHit.y - calloutYOffsetPx).coerceIn(
+            state.viewportH * 0.14f,
+            (state.viewportH * 0.68f - calloutHeightPx).coerceAtLeast(state.viewportH * 0.14f),
+        )
+        Offset(tx, ty)
+    } else null
 
     // Compute strict non-overlapping PeakFinder labels accounting for Android fontScale & target callout!
     val placedLabels = remember(
@@ -181,7 +228,7 @@ fun CameraScreen(
         state.settings.showAllPeakLabels,
         state.telescopeMode,
         state.target?.place?.id,
-        targetHit,
+        targetCalloutPos,
         isTeleportWorld,
     ) {
         if (!state.settings.showAllPeakLabels || state.viewportW < 100f) return@remember emptyList()
@@ -215,12 +262,13 @@ fun CameraScreen(
         }
 
         // Pre-reserve the active Target Callout box so NO background peak label ever overlaps it!
-        if (target != null && targetHit != null && targetHit.onScreen) {
-            val callW = with(density) { 185.dp.toPx() }
-            val callH = with(density) { 64.dp.toPx() }
-            val tx = (targetHit.x - 120f).coerceIn(16f, (state.viewportW - 340f).coerceAtLeast(16f))
-            val ty = (targetHit.y - 128f).coerceIn(state.viewportH * 0.14f, state.viewportH * 0.64f)
-            rects += Rect(tx - pad, ty - pad, tx + callW + pad, ty + callH + pad)
+        if (targetCalloutPos != null) {
+            rects += Rect(
+                targetCalloutPos.x - pad,
+                targetCalloutPos.y - pad,
+                targetCalloutPos.x + calloutWidthPx + pad,
+                targetCalloutPos.y + calloutHeightPx + pad,
+            )
         }
 
         for (lm in state.visibleLandmarks) {
@@ -257,8 +305,7 @@ fun CameraScreen(
             .background(Color.Black)
             .onSizeChanged { sz -> vm.setViewport(sz.width.toFloat(), sz.height.toFloat()) }
     ) {
-        // 1. BACKGROUND: Full 3D PeakFinder World when Teleported, otherwise Live CameraX or Demo Backdrop!
-        val purePanorama = isTeleportWorld || state.settings.panoramaBlend >= 0.98f || (!state.showCamera && !state.demoMode)
+        // 1. BACKGROUND: Full 3D PeakFinder World when Teleported/Elevated, otherwise Live CameraX or Demo Backdrop!
         if (!purePanorama) {
             if (state.showCamera && !state.demoMode) {
                 LiveCameraPreview(
@@ -275,53 +322,59 @@ fun CameraScreen(
         }
 
         // 2. PEAKFINDER PANORAMA + SUN/MOON ARCS + 3D SIGHTLINE + GESTURE SURFACE
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val downPos = down.position
-                        var moved = 0f
-                        var wasMultiTouch = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val active = event.changes.filter { it.pressed }
-                            if (active.isEmpty()) break
-                            if (active.size >= 2) {
-                                wasMultiTouch = true
-                                val zoom = event.calculateZoom()
-                                if (abs(zoom - 1f) > 0.005f) {
-                                    vm.pinchZoomBy(zoom.toDouble())
-                                    event.changes.forEach { it.consume() }
-                                }
-                            } else {
-                                val pan = event.calculatePan()
-                                moved += hypot(pan.x, pan.y)
-                                val cur = latestState
-                                if (moved > 10f && (cur.horizonAlignMode || cur.touchPanMode)) {
-                                    val degPerPx = cur.horizontalFovDeg / cur.viewportW.coerceAtLeast(320f)
-                                    val dHeading = -pan.x * degPerPx
-                                    val dPitch = pan.y * degPerPx
-                                    if (cur.horizonAlignMode) {
-                                        vm.nudgeHorizonAlign(dHeading, dPitch)
-                                    } else {
-                                        vm.panManually(dHeading, dPitch)
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Pointer gesture listener is attached ONLY to the background Canvas (sibling BELOW clickable peak tags)
+            // so tapping a peak label selects it cleanly without double-firing Tap-to-Inspect!
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = true)
+                            val downPos = down.position
+                            var moved = 0f
+                            var wasMultiTouch = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val active = event.changes.filter { it.pressed }
+                                if (active.isEmpty()) break
+                                if (active.size >= 2) {
+                                    wasMultiTouch = true
+                                    val zoom = event.calculateZoom()
+                                    if (abs(zoom - 1f) > 0.005f) {
+                                        vm.pinchZoomBy(zoom.toDouble())
+                                        event.changes.forEach { it.consume() }
                                     }
-                                    event.changes.forEach { it.consume() }
+                                } else if (!wasMultiTouch) {
+                                    val pan = event.calculatePan()
+                                    moved += hypot(pan.x, pan.y)
+                                    val cur = latestState
+                                    if (moved > 10f && (cur.horizonAlignMode || cur.touchPanMode)) {
+                                        val degPerPx = cur.horizontalFovDeg / cur.viewportW.coerceAtLeast(320f)
+                                        val dHeading = -pan.x * degPerPx
+                                        val dPitch = pan.y * degPerPx
+                                        if (cur.horizonAlignMode) {
+                                            vm.nudgeHorizonAlign(dHeading, dPitch)
+                                        } else {
+                                            vm.panManually(dHeading, dPitch)
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    }
                                 }
                             }
-                        }
-                        if (!wasMultiTouch && moved < 16f) {
-                            val cur = latestState
-                            if (!cur.horizonAlignMode && cur.sheet == Sheet.None) {
-                                vm.inspectAtScreenPoint(downPos.x, downPos.y)
+                            if (!wasMultiTouch && moved < 16f) {
+                                if (latestToolsExpanded) {
+                                    toolsExpanded = false
+                                } else {
+                                    val cur = latestState
+                                    if (!cur.horizonAlignMode && cur.sheet == Sheet.None) {
+                                        vm.inspectAtScreenPoint(downPos.x, downPos.y)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
+            ) {
                 val w = size.width
                 val h = size.height
                 val blend = if (purePanorama) 1f else state.settings.panoramaBlend
@@ -359,36 +412,44 @@ fun CameraScreen(
                 }
 
                 // 2A. HIGH-CONTRAST 3-TIER RIDGE LINES (CAMERA) OR SCULPTURAL 5-LAYER 3D MOUNTAINS (TELEPORT / PANORAMA)
+                // Suppressed during Flight Mode so ground-level departure ridges never overlay the 35,000 ft window view!
                 val pano = state.panorama
-                if (pano != null && pano.hasTerrain && (state.settings.showRidgeWireframe || blend > 0.1f || state.horizonAlignMode)) {
+                if (pano != null && pano.hasTerrain && !state.flight.active && (state.settings.showRidgeWireframe || blend > 0.1f || state.horizonAlignMode)) {
+                    val n = pano.azimuthCount
+                    val centerIdx = (((state.pose.headingDeg / pano.stepDeg).roundToInt()) % n + n) % n
+                    val halfSteps = ((state.horizontalFovDeg * 0.72) / pano.stepDeg).roundToInt().coerceAtMost(n / 2)
+
                     if (blend <= 0.12f) {
-                        // LIVE CAMERA MODE: 3 crystal-clear, shadow-haloed ridge tiers so you can match
-                        // small foreground hills, mid ridges, AND the far mountain skyline easily!
+                        // LIVE CAMERA MODE: 3 crystal-clear, shadow-haloed ridge tiers walked monotonically left-to-right
+                        // across North (0°/360°) with zero wrap seam!
                         val haloCol = Color.Black.copy(alpha = 0.58f)
 
-                        // Helper to draw a haloed ridge tier where it adds a distinct visible hill crest
                         fun drawHaloedTier(
                             elevs: FloatArray,
                             strokeColor: Color,
                             strokeWidth: Float,
                             haloWidth: Float,
-                            suppressAbove: FloatArray? = null,
-                            minGapDeg: Float = 0.30f,
+                            suppressIfNearA: FloatArray? = null,
+                            suppressIfNearB: FloatArray? = null,
+                            minGapDeg: Float = 0.25f,
                         ) {
                             val path = Path()
                             var started = false
                             var prevX = 0f
-                            for (i in 0 until pano.azimuthCount) {
+                            for (step in -halfSteps..halfSteps) {
+                                val i = ((centerIdx + step) % n + n) % n
                                 val az = i * pano.stepDeg
-                                if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) {
-                                    started = false; continue
-                                }
                                 val el = elevs[i]
                                 if (el.isNaN()) { started = false; continue }
-                                if (suppressAbove != null) {
-                                    val upper = suppressAbove[i]
-                                    // Skip points that are basically identical to or higher than the outer skyline
-                                    if (!upper.isNaN() && el > upper - minGapDeg) {
+                                if (suppressIfNearA != null) {
+                                    val refA = suppressIfNearA[i]
+                                    if (!refA.isNaN() && abs(el - refA) < minGapDeg) {
+                                        started = false; continue
+                                    }
+                                }
+                                if (suppressIfNearB != null) {
+                                    val refB = suppressIfNearB[i]
+                                    if (!refB.isNaN() && abs(el - refB) < minGapDeg) {
                                         started = false; continue
                                     }
                                 }
@@ -415,36 +476,30 @@ fun CameraScreen(
                         )
 
                         // Tier 2: Mid-Range Ridges (1.8 - 18 km, crisp sky blue)
-                        val midBand = FloatArray(pano.azimuthCount) { i ->
-                            val b2 = pano.bandElevationsDeg[2][i]
-                            val b3 = pano.bandElevationsDeg[3][i]
-                            when {
-                                b2.isNaN() -> b3
-                                b3.isNaN() -> b2
-                                else -> maxOf(b2, b3)
-                            }
+                        if (midBand != null) {
+                            drawHaloedTier(
+                                elevs = midBand,
+                                strokeColor = if (state.horizonAlignMode) palette.sunGold.copy(alpha = 0.8f) else Color(0xFF7DD3FC),
+                                strokeWidth = 2.1f,
+                                haloWidth = 4.2f,
+                                suppressIfNearA = pano.horizonDeg,
+                                minGapDeg = 0.30f,
+                            )
                         }
-                        drawHaloedTier(
-                            elevs = midBand,
-                            strokeColor = if (state.horizonAlignMode) palette.sunGold.copy(alpha = 0.8f) else Color(0xFF7DD3FC),
-                            strokeWidth = 2.1f,
-                            haloWidth = 4.2f,
-                            suppressAbove = pano.horizonDeg,
-                            minGapDeg = 0.35f,
-                        )
 
-                        // Tier 3: Small Foreground Hills right in front (0.12 - 1.8 km, bright emerald-mint!)
+                        // Tier 3: Small Foreground Hills right in front (60 m - 1.8 km, bright emerald-mint!)
                         drawHaloedTier(
                             elevs = pano.bandElevationsDeg[4],
                             strokeColor = if (state.horizonAlignMode) palette.sunGold.copy(alpha = 0.7f) else Color(0xFF6EE7B7),
                             strokeWidth = 2.0f,
                             haloWidth = 4.0f,
-                            suppressAbove = midBand,
+                            suppressIfNearA = pano.horizonDeg,
+                            suppressIfNearB = midBand,
                             minGapDeg = 0.25f,
                         )
                     } else {
                         // IMMERSIVE 3D TELEPORT / PEAKFINDER PANORAMA WORLD:
-                        // Sculptural 5-layer depth-shaded mountain ranges with atmospheric valley mist!
+                        // Sculptural 5-layer depth-shaded mountain ranges with clean subpath closure across North & NaN gaps!
                         val fillAlpha = (blend * 0.96f).coerceIn(0f, 1f)
                         val strokeAlpha = if (state.horizonAlignMode) 1.0f else (0.72f + blend * 0.28f).coerceIn(0.6f, 1f)
                         val sunElev = state.celestial?.sunNow?.elevationDeg ?: 25.0
@@ -452,13 +507,12 @@ fun CameraScreen(
                             state.settings.displayMode != app.sightline.data.DisplayMode.NIGHT_RED &&
                             sunElev >= 8.0
 
-                        // Back-to-front alpine shading (far ranges misty blue-slate -> near hills deep forest/obsidian!)
                         val bandTops = if (daytimeWorld) listOf(
-                            Color(0xFF6B8FB3), // Ultra-far misty range
-                            Color(0xFF4F7499), // Far range
-                            Color(0xFF365978), // Mid range
-                            Color(0xFF234254), // Near hills
-                            Color(0xFF162D38), // Foreground hill
+                            Color(0xFF6B8FB3),
+                            Color(0xFF4F7499),
+                            Color(0xFF365978),
+                            Color(0xFF234254),
+                            Color(0xFF162D38),
                         ) else palette.ridgeFills
 
                         val bandBottoms = if (daytimeWorld) listOf(
@@ -481,39 +535,47 @@ fun CameraScreen(
                             val band = pano.bandElevationsDeg[b]
                             val ridgePath = Path()
                             val fillPath = Path()
-                            var started = false
-                            var firstX = 0f
-                            var lastX = 0f
+                            var segmentOpen = false
+                            var hasAny = false
+                            var segStartX = 0f
+                            var segLastX = 0f
                             var minY = h
 
-                            for (i in 0 until pano.azimuthCount) {
-                                val az = i * pano.stepDeg
-                                if (abs(signedDeltaDegrees(state.pose.headingDeg, az)) > state.horizontalFovDeg * 0.72) {
-                                    started = false; continue
+                            fun closeCurrentSegment() {
+                                if (segmentOpen) {
+                                    fillPath.lineTo(segLastX, h)
+                                    fillPath.lineTo(segStartX, h)
+                                    fillPath.close()
+                                    segmentOpen = false
                                 }
+                            }
+
+                            for (step in -halfSteps..halfSteps) {
+                                val i = ((centerIdx + step) % n + n) % n
+                                val az = i * pano.stepDeg
                                 val el = band[i]
-                                if (el.isNaN()) { started = false; continue }
+                                if (el.isNaN()) { closeCurrentSegment(); continue }
                                 val hit = projectDirection(az, el.toDouble(), state.pose.basis, w, h)
-                                if (hit.depthM <= 0.4) { started = false; continue }
+                                if (hit.depthM <= 0.4) { closeCurrentSegment(); continue }
                                 if (hit.y < minY) minY = hit.y
-                                if (!started || abs(hit.x - lastX) > w * 0.22f) {
+                                if (!segmentOpen || abs(hit.x - segLastX) > w * 0.22f) {
+                                    closeCurrentSegment()
                                     ridgePath.moveTo(hit.x, hit.y)
                                     fillPath.moveTo(hit.x, h)
                                     fillPath.lineTo(hit.x, hit.y)
-                                    firstX = hit.x
-                                    started = true
+                                    segStartX = hit.x
+                                    segmentOpen = true
+                                    hasAny = true
                                 } else {
                                     ridgePath.lineTo(hit.x, hit.y)
                                     fillPath.lineTo(hit.x, hit.y)
                                 }
-                                lastX = hit.x
+                                segLastX = hit.x
                             }
+                            closeCurrentSegment()
 
-                            if (started) {
+                            if (hasAny) {
                                 if (fillAlpha > 0.03f) {
-                                    fillPath.lineTo(lastX, h)
-                                    fillPath.lineTo(firstX, h)
-                                    fillPath.close()
                                     drawPath(
                                         fillPath,
                                         Brush.verticalGradient(
@@ -538,7 +600,8 @@ fun CameraScreen(
                     val elevLineDeg = if (state.flight.active) (state.flight.pose?.horizonDipDeg ?: -3.3) else 0.0
                     val horizonPath = Path()
                     var started = false
-                    for (step in -55..55 step 3) {
+                    val horizHalf = (state.horizontalFovDeg * 0.65).roundToInt().coerceIn(25, 85)
+                    for (step in -horizHalf..horizHalf step 3) {
                         val az = state.pose.headingDeg + step
                         val hit = projectDirection(az, elevLineDeg, state.pose.basis, w, h)
                         if (hit.depthM > 0.4) {
@@ -577,6 +640,25 @@ fun CameraScreen(
                         style = Stroke(2.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
                     )
 
+                    // Moon 24h arc
+                    val moonPath = Path()
+                    var moonStarted = false
+                    for (pt in celestial.moonArc) {
+                        if (pt.elevationDeg < -3.0) { moonStarted = false; continue }
+                        val hit = projectDirection(pt.azimuthDeg, pt.elevationDeg, state.pose.basis, w, h)
+                        if (hit.depthM > 0.4 && hit.x in -150f..(w + 150f) && hit.y in -150f..(h + 150f)) {
+                            if (!moonStarted) { moonPath.moveTo(hit.x, hit.y); moonStarted = true }
+                            else moonPath.lineTo(hit.x, hit.y)
+                        } else {
+                            moonStarted = false
+                        }
+                    }
+                    drawPath(
+                        moonPath,
+                        palette.moonSilver.copy(alpha = 0.50f),
+                        style = Stroke(2.0f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))),
+                    )
+
                     // Current Sun disc
                     if (celestial.sunNow.elevationDeg > -4.0) {
                         val sHit = projectDirection(celestial.sunNow.azimuthDeg, celestial.sunNow.elevationDeg, state.pose.basis, w, h)
@@ -610,7 +692,7 @@ fun CameraScreen(
                     drawCircle(Color.White, 2f, Offset(pl.anchorX, pl.anchorY))
                 }
 
-                // 2E. TRUE 3D PERSPECTIVE TARGET SIGHTLINE (FIXED FROM v1.0.2!)
+                // 2E. TRUE 3D PERSPECTIVE TARGET SIGHTLINE
                 if (target != null && targetHit != null && targetHit.onScreen && targetHit.depthM > 0.4) {
                     val topClear = h * 0.13f
                     for (sample in target.sightline3D) {
@@ -689,7 +771,10 @@ fun CameraScreen(
                             lineHeight = 12.sp,
                         )
                         Text(
-                            text = "${formatDistance(lm.distanceM, state.settings.useImperial)} · ${formatMeters(lm.place.elevationM ?: 0.0, state.settings.useImperial)}",
+                            text = buildString {
+                                append(formatDistance(lm.distanceM, state.settings.useImperial))
+                                lm.place.elevationM?.let { append(" · ${formatMeters(it, state.settings.useImperial)}") }
+                            },
                             color = badgeAccent,
                             fontSize = 9.sp,
                             maxLines = 1,
@@ -700,13 +785,12 @@ fun CameraScreen(
             }
 
             // 2I. FLOATING ON-SCREEN TARGET CALLOUT TAG
-            if (target != null && targetHit != null && targetHit.onScreen && targetGeo != null) {
+            if (target != null && targetCalloutPos != null && targetGeo != null) {
                 val hidden = target.los?.isHidden == true
-                val tagX = (targetHit.x - 120f).coerceIn(16f, (state.viewportW - 340f).coerceAtLeast(16f))
-                val tagY = (targetHit.y - 128f).coerceIn(state.viewportH * 0.14f, state.viewportH * 0.64f)
                 Row(
                     modifier = Modifier
-                        .offset { IntOffset(tagX.roundToInt(), tagY.roundToInt()) }
+                        .offset { IntOffset(targetCalloutPos.x.roundToInt(), targetCalloutPos.y.roundToInt()) }
+                        .widthIn(max = 196.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(palette.surfaceGlass)
                         .border(1.2.dp, if (hidden) palette.warning else palette.accent, RoundedCornerShape(14.dp))
@@ -727,6 +811,7 @@ fun CameraScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -739,6 +824,7 @@ fun CameraScreen(
                                 text = " · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
                                 color = palette.textSecondary,
                                 fontSize = 11.sp,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -767,6 +853,8 @@ fun CameraScreen(
                 moonAzimuthDeg = state.celestial?.moonNow?.takeIf { it.elevationDeg > -3.0 }?.azimuthDeg,
                 onClickStatus = { vm.openSheet(Sheet.Calibration) },
                 compact = isLandscape,
+                useMagneticNorth = state.settings.useMagneticNorth,
+                declinationDeg = state.observer.declinationDeg,
             )
 
             Spacer(Modifier.height(if (isLandscape) 4.dp else 7.dp))
@@ -841,7 +929,7 @@ fun CameraScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Flight, null, tint = palette.accentBright, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
                             val altFt = fp?.let { (it.altitudeM * 3.28084).roundToInt() } ?: f.cruiseAltitudeFt
@@ -852,8 +940,11 @@ fun CameraScreen(
                                 color = palette.textPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.width(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "Lock",
@@ -926,9 +1017,9 @@ fun CameraScreen(
                                 .clickable { vm.setAltitudeBoost(state.observer.altitudeBoostM + 100.0) }
                                 .padding(horizontal = 6.dp, vertical = 3.dp),
                         )
-                        if (state.observer.altitudeBoostM >= 50.0) {
+                        if (state.observer.altitudeBoostM > 1.0) {
                             Text(
-                                "-100m",
+                                if (state.observer.altitudeBoostM >= 100.0) "-100m" else "0m",
                                 color = palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -939,17 +1030,19 @@ fun CameraScreen(
                                     .padding(horizontal = 6.dp, vertical = 3.dp),
                             )
                         }
-                        Text(
-                            if (state.touchPanMode) "Gyro" else "Drag",
-                            color = palette.accentBright,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(palette.accent.copy(alpha = 0.2f))
-                                .clickable { vm.toggleTouchPanMode() }
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
+                        if (!state.demoMode) {
+                            Text(
+                                if (state.touchPanMode) "Gyro" else "Drag",
+                                color = palette.accentBright,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.accent.copy(alpha = 0.2f))
+                                    .clickable { vm.toggleTouchPanMode() }
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            )
+                        }
                         Text(
                             "Live",
                             color = Color.Black,
@@ -962,6 +1055,53 @@ fun CameraScreen(
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
+                }
+            }
+
+            // Live offline pack download progress pill on CameraScreen
+            if (state.offlineDownload.active) {
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.surfaceSolid.copy(alpha = 0.9f))
+                        .border(1.dp, palette.accent.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.CloudDownload, null, tint = palette.accentBright, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = state.offlineDownload.label,
+                        color = palette.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Non-blocking Permission recovery pill when Camera or Location was denied
+            if ((!state.hasCameraPermission || !state.hasLocationPermission) && !state.demoMode) {
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.warning.copy(alpha = 0.22f))
+                        .border(1.dp, palette.warning, RoundedCornerShape(12.dp))
+                        .clickable { onRequestPermissions() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Security, null, tint = palette.warning, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    val what = when {
+                        !state.hasCameraPermission && !state.hasLocationPermission -> "Grant Camera & Location"
+                        !state.hasCameraPermission -> "Grant Camera for live AR"
+                        else -> "Grant Location for GPS"
+                    }
+                    Text(what, color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -989,7 +1129,11 @@ fun CameraScreen(
 
         // 4. LEFT MINI VIEWSHED RADAR (auto-hides during off-screen turn card, flight HUD, or open drawer so UI never collides)
         val offscreenGuiding = target != null && targetHit != null && !targetHit.onScreen
-        var toolsExpanded by remember { mutableStateOf(false) }
+        val hasExtraTopStrip = state.observer.isTeleported ||
+            state.observer.altitudeBoostM > 1.0 ||
+            state.offlineDownload.active ||
+            ((!state.hasCameraPermission || !state.hasLocationPermission) && !state.demoMode) ||
+            (state.pose.magneticInterference && !state.gyroHold && !state.touchPanMode)
 
         if (state.settings.showViewshedRadar && !state.horizonAlignMode && state.sheet == Sheet.None && !offscreenGuiding && !toolsExpanded && !state.flight.active) {
             ViewshedMiniRadar(
@@ -1002,25 +1146,35 @@ fun CameraScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(start = 12.dp, top = 128.dp),
+                    .padding(
+                        start = 12.dp,
+                        top = when {
+                            isLandscape && hasExtraTopStrip -> 124.dp
+                            isLandscape -> 94.dp
+                            hasExtraTopStrip -> 168.dp
+                            else -> 128.dp
+                        },
+                    ),
             )
         }
 
-        // 5. RIGHT FLOATING QUICK-DOCK (Minimalist 3-button primary rail + expandable labeled Tools Drawer!)
+        // 5. RIGHT FLOATING QUICK-DOCK (Minimalist 3-button primary rail + side-by-side scrollable Tools Drawer!)
         if (!state.horizonAlignMode && state.sheet == Sheet.None) {
-            Column(
+            Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.End,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AnimatedVisibility(visible = toolsExpanded) {
                     Column(
                         modifier = Modifier
+                            .heightIn(max = if (isLandscape) 216.dp else 440.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(palette.surfaceSolid)
                             .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                            .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp, horizontal = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
@@ -1052,7 +1206,7 @@ fun CameraScreen(
                             } else {
                                 state.target?.place?.name
                             }
-                            val file = SnapshotExporter.renderPostcard(
+                            vm.exportAndShareSnapshot(
                                 context = context,
                                 background = bg,
                                 width = state.viewportW.roundToInt(),
@@ -1062,12 +1216,10 @@ fun CameraScreen(
                                 observerLat = state.observer.latitude,
                                 observerLon = state.observer.longitude,
                                 observerAltM = state.observer.effectiveEyeM,
-                                panorama = state.panorama,
+                                panorama = if (state.flight.active) null else state.panorama,
                                 landmarks = state.visibleLandmarks,
                                 targetTitle = snapTitle,
-                                imperial = state.settings.useImperial,
                             )
-                            SnapshotExporter.shareFile(context, file, "image/png", "Share Sightline Snapshot")
                         }
                         LabeledToolRow(Icons.Outlined.PhotoLibrary, "Photo Peak ID") {
                             toolsExpanded = false; onPickPhotoForId()
@@ -1078,54 +1230,59 @@ fun CameraScreen(
                     }
                 }
 
-                // Always-clean 3-icon primary rail (same calm footprint as v1.0.2!)
                 Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(palette.surfaceGlass)
-                        .border(1.dp, palette.border, RoundedCornerShape(24.dp))
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    DockButton(Icons.Outlined.Layers, "Panorama & Fly", active = state.settings.panoramaBlend > 0.5f || state.observer.altitudeBoostM > 1.0) {
-                        toolsExpanded = false; vm.openSheet(Sheet.LayersAndFly)
-                    }
-                    DockButton(Icons.Outlined.FilterCenterFocus, "Telescope", active = state.telescopeMode) {
-                        toolsExpanded = false; vm.toggleTelescopeMode()
-                    }
-                    DockButton(
-                        icon = if (toolsExpanded) Icons.Outlined.Close else Icons.Outlined.MoreHoriz,
-                        label = "Tools",
-                        active = toolsExpanded,
+                    // Always-clean 3-icon primary rail
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(palette.surfaceGlass)
+                            .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        toolsExpanded = !toolsExpanded
-                    }
-                }
-
-                // Zoom badge button (cycles 1x -> 2x -> 4x -> minZoom)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.surfaceChip)
-                        .border(1.dp, palette.border, RoundedCornerShape(50))
-                        .clickable {
-                            val next = when {
-                                state.zoomRatio < 0.9 -> 1.0
-                                state.zoomRatio < 1.8 -> minOf(2.0, state.maxZoom)
-                                state.zoomRatio < 3.5 -> minOf(4.0, state.maxZoom)
-                                else -> state.minZoom
-                            }
-                            vm.setZoom(next)
+                        DockButton(Icons.Outlined.Layers, "Panorama & Fly", active = state.settings.panoramaBlend > 0.5f || state.observer.altitudeBoostM > 1.0) {
+                            toolsExpanded = false; vm.openSheet(Sheet.LayersAndFly)
                         }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        text = if (state.zoomRatio < 1.0) String.format("%.1fx", state.zoomRatio) else "${state.zoomRatio.roundToInt()}x",
-                        color = palette.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                        DockButton(Icons.Outlined.FilterCenterFocus, "Telescope", active = state.telescopeMode) {
+                            toolsExpanded = false; vm.toggleTelescopeMode()
+                        }
+                        DockButton(
+                            icon = if (toolsExpanded) Icons.Outlined.Close else Icons.Outlined.MoreHoriz,
+                            label = "Tools",
+                            active = toolsExpanded,
+                        ) {
+                            toolsExpanded = !toolsExpanded
+                        }
+                    }
+
+                    // Zoom badge button (cycles 1x -> 2x -> 4x -> minZoom)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.surfaceChip)
+                            .border(1.dp, palette.border, RoundedCornerShape(50))
+                            .clickable {
+                                val next = when {
+                                    state.zoomRatio < 0.9 -> 1.0
+                                    state.zoomRatio < 1.8 -> minOf(2.0, state.maxZoom)
+                                    state.zoomRatio < 3.5 -> minOf(4.0, state.maxZoom)
+                                    else -> state.minZoom
+                                }
+                                vm.setZoom(next)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = if (state.zoomRatio < 1.0) String.format("%.1fx", state.zoomRatio) else "${state.zoomRatio.roundToInt()}x",
+                            color = palette.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }
@@ -1167,13 +1324,23 @@ fun CameraScreen(
             }
         }
 
-        // 7. OFF-SCREEN TURN GUIDANCE CARD & EDGE DOCK ARROW (never shown when standing right on target < 25 m!)
+        // 7. OFF-SCREEN TURN / TILT GUIDANCE CARD & EDGE DOCK ARROW (never shown when standing right on target < 25 m!)
         if (target != null && targetHit != null && !targetHit.onScreen && targetGeo != null && targetGeo.distanceM >= 25.0 && !state.horizonAlignMode && state.sheet == Sheet.None) {
             val guidance = turnGuidance(state.pose.headingDeg, targetGeo.bearingDeg)
             val anchor = edgeAnchor(targetHit, state.viewportW, state.viewportH, state.pose.headingDeg, targetGeo.bearingDeg)
+            val verticalOnly = anchor.edge == ScreenEdge.TOP || anchor.edge == ScreenEdge.BOTTOM
+            val primaryPrompt = when (anchor.edge) {
+                ScreenEdge.TOP -> "Tilt up"
+                ScreenEdge.BOTTOM -> "Tilt down"
+                else -> guidance.sentence
+            }
+            val arrowRotation = when (anchor.edge) {
+                ScreenEdge.TOP -> 0f
+                ScreenEdge.BOTTOM -> 180f
+                else -> guidance.degrees.toFloat()
+            }
 
             if (isLandscape) {
-                // Landscape-safe compact horizontal turn pill (never collides with compass or bottom bar!)
                 Row(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -1189,11 +1356,11 @@ fun CameraScreen(
                         tint = palette.accentBright,
                         modifier = Modifier
                             .size(20.dp)
-                            .graphicsLayer { rotationZ = guidance.degrees.toFloat() },
+                            .graphicsLayer { rotationZ = arrowRotation },
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = guidance.sentence,
+                        text = primaryPrompt,
                         color = palette.textPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -1204,10 +1371,10 @@ fun CameraScreen(
                         color = palette.textSecondary,
                         fontSize = 12.5.sp,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             } else {
-                // Portrait translucent turn card
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -1231,12 +1398,12 @@ fun CameraScreen(
                             tint = palette.accentBright,
                             modifier = Modifier
                                 .size(24.dp)
-                                .graphicsLayer { rotationZ = guidance.degrees.toFloat() },
+                                .graphicsLayer { rotationZ = arrowRotation },
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = guidance.sentence,
+                        text = primaryPrompt,
                         color = palette.textPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -1250,7 +1417,7 @@ fun CameraScreen(
                 }
             }
 
-            // Screen edge dock arrow (portrait only, offset cleanly left of the right rail so zero overlap!)
+            // Screen edge dock arrow (portrait only, clear of compass, right rail, and bottom dock!)
             if (!isLandscape) {
                 val edgeAlign = when (anchor.edge) {
                     ScreenEdge.LEFT -> Alignment.CenterStart
@@ -1258,14 +1425,28 @@ fun CameraScreen(
                     ScreenEdge.TOP -> Alignment.TopCenter
                     ScreenEdge.BOTTOM -> Alignment.BottomCenter
                 }
+                val edgeGlyph = when (anchor.edge) {
+                    ScreenEdge.LEFT -> "<<"
+                    ScreenEdge.RIGHT -> ">>"
+                    ScreenEdge.TOP -> "^^"
+                    ScreenEdge.BOTTOM -> "vv"
+                }
+                val edgeSub = if (verticalOnly) {
+                    val pitchDiff = ((targetApparentElev ?: 0.0) - state.pose.pitchDeg).roundToInt()
+                    "${abs(pitchDiff)}°"
+                } else {
+                    "${guidance.magnitude}°"
+                }
                 Column(
                     modifier = Modifier
                         .align(edgeAlign)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .padding(
                             start = 8.dp,
                             end = if (anchor.edge == ScreenEdge.RIGHT) 64.dp else 8.dp,
-                            top = 6.dp,
-                            bottom = 6.dp,
+                            top = if (anchor.edge == ScreenEdge.TOP) 136.dp else 6.dp,
+                            bottom = if (anchor.edge == ScreenEdge.BOTTOM) 148.dp else 6.dp,
                         )
                         .clip(RoundedCornerShape(14.dp))
                         .background(palette.surfaceGlass)
@@ -1280,13 +1461,13 @@ fun CameraScreen(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = if (guidance.left) "<<" else ">>",
+                        text = edgeGlyph,
                         color = palette.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "${guidance.magnitude}°",
+                        text = edgeSub,
                         color = palette.accentBright,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -1309,9 +1490,90 @@ fun CameraScreen(
                 if (target != null && targetGeo != null) {
                     val onScreen = targetHit?.onScreen == true
                     val isFav = state.pins.any {
-                        it.isFavorite && abs(it.latitude - target.place.latitude) < 0.001 && abs(it.longitude - target.place.longitude) < 0.001
+                        it.isFavorite && (
+                            "pin-${it.id}" == target.place.id ||
+                                inverseGeodesic(LatLon(it.latitude, it.longitude), LatLon(target.place.latitude, target.place.longitude)).distanceM < 80.0
+                            )
                     }
-                    if (onScreen) {
+                    if (onScreen && isLandscape) {
+                        // Sleek single-row Landscape Target Card (preserves full camera view + Search/Map access!)
+                        val los = target.los
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(palette.surfaceGlass)
+                                .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (target.place.isHome) palette.success else palette.accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (target.place.isHome) Icons.Outlined.Home else Icons.Outlined.Terrain,
+                                    null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    target.place.name,
+                                    color = palette.textPrimary,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${formatDistance(targetGeo.distanceM, state.settings.useImperial)} · ${formatBearing(targetGeo.bearingDeg)} · ${formatMeters(target.elevationM, state.settings.useImperial)}",
+                                    color = palette.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (los?.isHidden == true) {
+                                Text(
+                                    "Lift Over",
+                                    color = palette.warning,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(palette.warning.copy(alpha = 0.22f))
+                                        .clickable { vm.liftOverBlockingRidge() }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                "Fly",
+                                color = palette.success,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.success.copy(alpha = 0.16f))
+                                    .clickable { vm.teleportTo(target.place.name, target.place.latitude, target.place.longitude) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            CircleIconBtn(if (isFav) Icons.Outlined.Star else Icons.Outlined.StarBorder, "Favorite") { vm.toggleTargetFavorite() }
+                            Spacer(Modifier.width(5.dp))
+                            CircleIconBtn(Icons.Outlined.Search, "Search") { vm.openSheet(Sheet.Search) }
+                            Spacer(Modifier.width(5.dp))
+                            CircleIconBtn(Icons.Outlined.Map, "Viewshed Map") { vm.navigate(Route.Map) }
+                            Spacer(Modifier.width(5.dp))
+                            CircleIconBtn(Icons.Outlined.Close, "Clear target") { vm.clearTarget() }
+                        }
+                    } else if (onScreen) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1424,7 +1686,9 @@ fun CameraScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clickable {
                                         val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${target.place.latitude},${target.place.longitude}")
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }.onFailure { vm.showBanner("No maps or browser app installed") }
                                     },
                                 )
                                 Text(
@@ -1465,16 +1729,20 @@ fun CameraScreen(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(target.place.name, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(target.place.name, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     if (targetGeo.distanceM < 25.0) "You're right here!"
                                     else "Guiding · ${formatBearing(targetGeo.bearingDeg)} · ${formatDistance(targetGeo.distanceM, state.settings.useImperial)}",
                                     color = palette.textSecondary,
                                     fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             if (isLandscape) {
                                 CircleIconBtn(Icons.Outlined.Search, "Search") { vm.openSheet(Sheet.Search) }
+                                Spacer(Modifier.width(6.dp))
+                                CircleIconBtn(Icons.Outlined.Map, "Viewshed Map") { vm.navigate(Route.Map) }
                                 Spacer(Modifier.width(6.dp))
                             }
                             Icon(
@@ -1519,27 +1787,6 @@ fun CameraScreen(
                         Spacer(Modifier.width(6.dp))
                         CircleIconBtn(Icons.Outlined.Star, "Pins & Peak Bagger") { vm.navigate(Route.Favorites) }
                     }
-                }
-            }
-        }
-
-        // 9. TRANSIENT TOAST BANNER (positioned clear of Compass + Teleport/Flight bars)
-        AnimatedVisibility(
-            visible = state.bannerMessage != null,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = if (isLandscape) 118.dp else 164.dp, start = 20.dp, end = 20.dp),
-        ) {
-            state.bannerMessage?.let { msg ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.surfaceSolid)
-                        .border(1.dp, palette.accent, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                ) {
-                    Text(msg, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -1672,9 +1919,10 @@ private fun DemoBackdropImage(assetName: String, zoomRatio: Float) {
 
 /**
  * Hardened CameraX PreviewView:
- * - Properly binds & unbinds on lifecycle/disposal (no stuck "bound" tag!)
- * - Supports ultrawide zoom (< 1.0x) as well as telephoto!
- * - Recomputes EXACT FILL_CENTER cropped horizontal FOV whenever viewport size or zoom changes!
+ * - Guards async provider callback against post-disposal binding races
+ * - Non-blocking disposal without calling future.get() on the UI thread
+ * - Observes ZoomState LiveData so ultrawide (< 1.0x) and max zoom populate reliably
+ * - Recomputes EXACT FILL_CENTER cropped horizontal FOV whenever viewport size or zoom changes
  */
 @Composable
 private fun LiveCameraPreview(
@@ -1683,10 +1931,11 @@ private fun LiveCameraPreview(
     viewportH: Float,
     onFovMeasured: (Double) -> Unit,
     onZoomRange: (Double, Double) -> Unit,
-    onPreviewView: (PreviewView) -> Unit,
+    onPreviewView: (PreviewView?) -> Unit,
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val disposed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    var activeProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var sensorFocalMm by remember { mutableStateOf(4.5) }
     var sensorWidthMm by remember { mutableStateOf(6.17) }
@@ -1713,9 +1962,13 @@ private fun LiveCameraPreview(
     }
 
     DisposableEffect(lifecycleOwner) {
+        disposed.set(false)
         onDispose {
-            runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }
+            disposed.set(true)
+            runCatching { activeProvider?.unbindAll() }
+            activeProvider = null
             boundCamera = null
+            onPreviewView(null)
         }
     }
 
@@ -1728,15 +1981,20 @@ private fun LiveCameraPreview(
                 onPreviewView(this)
                 val future = ProcessCameraProvider.getInstance(ctx)
                 future.addListener({
+                    if (disposed.get()) return@addListener
                     runCatching {
                         val provider = future.get()
+                        if (disposed.get()) return@addListener
+                        activeProvider = provider
                         val preview = Preview.Builder().build().also { it.surfaceProvider = surfaceProvider }
                         provider.unbindAll()
                         val cam = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
                         boundCamera = cam
-                        cam.cameraInfo.zoomState.value?.let { z ->
-                            onZoomRange(z.minZoomRatio.toDouble(), z.maxZoomRatio.toDouble())
-                        }
+                        cam.cameraInfo.zoomState.observe(lifecycleOwner, Observer { z ->
+                            if (z != null && !disposed.get()) {
+                                onZoomRange(z.minZoomRatio.toDouble(), z.maxZoomRatio.toDouble())
+                            }
+                        })
                         readCameraOptics(ctx, cam)?.let { (f, sw, sh) ->
                             sensorFocalMm = f
                             sensorWidthMm = sw

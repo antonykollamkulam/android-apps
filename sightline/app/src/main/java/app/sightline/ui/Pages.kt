@@ -10,16 +10,20 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Terrain
@@ -52,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +70,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sightline.BuildConfig
@@ -75,6 +83,7 @@ import app.sightline.core.geo.basisFromPose
 import app.sightline.core.geo.directGeodesic
 import app.sightline.core.geo.formatBearing
 import app.sightline.core.geo.formatDistance
+import app.sightline.core.geo.formatLatLon
 import app.sightline.core.geo.formatMeters
 import app.sightline.core.geo.inverseGeodesic
 import app.sightline.core.geo.projectDirection
@@ -154,14 +163,22 @@ fun FavoritesAndSummitLogPage(
                 .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("HOME PIN", color = palette.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(state.homePin?.name ?: "Not set", color = palette.success, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    state.homePin?.name ?: "Not set",
+                    color = palette.success,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("SUMMITS", color = palette.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("$visitedCount", color = palette.accentBright, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.width(12.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text("HIGHEST", color = palette.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(highestVisitedM?.let { formatMeters(it, state.settings.useImperial) } ?: "—", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -176,20 +193,17 @@ fun FavoritesAndSummitLogPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedButton(
-                onClick = {
-                    val file = vm.exportPinsGpxFile()
-                    SnapshotExporter.shareFile(context, file, "application/gpx+xml", "Export Sightline Pins (GPX)")
-                },
+                onClick = { vm.exportAndSharePinsGpx(context) },
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Outlined.Share, null, modifier = Modifier.size(16.dp), tint = palette.accentBright)
                 Spacer(Modifier.width(6.dp))
-                Text("Export GPX", color = palette.textPrimary, fontSize = 12.sp)
+                Text("Export GPX", color = palette.textPrimary, fontSize = 12.sp, maxLines = 1)
             }
             OutlinedButton(onClick = onImportGpx, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Outlined.UploadFile, null, modifier = Modifier.size(16.dp), tint = palette.success)
                 Spacer(Modifier.width(6.dp))
-                Text("Import GPX", color = palette.textPrimary, fontSize = 12.sp)
+                Text("Import GPX", color = palette.textPrimary, fontSize = 12.sp, maxLines = 1)
             }
         }
 
@@ -207,22 +221,7 @@ fun FavoritesAndSummitLogPage(
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.surfaceChip)
                         .border(1.dp, if (pin.isHome) palette.success.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(16.dp))
-                        .clickable {
-                            vm.selectTarget(
-                                IndexedPlace(
-                                    id = "pin-${pin.id}",
-                                    name = pin.name,
-                                    subtitle = pin.subtitle,
-                                    latitude = pin.latitude,
-                                    longitude = pin.longitude,
-                                    elevationM = pin.elevationM,
-                                    kind = if (pin.isHome) PlaceKind.HOME else PlaceKind.PIN,
-                                    isFavorite = pin.isFavorite,
-                                    isHome = pin.isHome,
-                                    visited = pin.visited,
-                                )
-                            )
-                        }
+                        .clickable { vm.selectPin(pin) }
                         .padding(12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,12 +233,14 @@ fun FavoritesAndSummitLogPage(
                         )
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(pin.name, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(pin.name, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${formatDistance(geo.distanceM, state.settings.useImperial)} · ${formatBearing(geo.bearingDeg)}" +
                                     (pin.elevationM?.let { " · ${formatMeters(it, state.settings.useImperial)}" } ?: ""),
                                 color = palette.textSecondary,
                                 fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Icon(
@@ -287,8 +288,11 @@ fun FavoritesAndSummitLogPage(
 @Composable
 fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
     val palette = LocalSightlinePalette.current
+    val density = LocalDensity.current
     var rangeKm by remember { mutableDoubleStateOf(30.0) }
     var tappedPoint by remember { mutableStateOf<LatLon?>(null) }
+    var snappedLandmark by remember { mutableStateOf<VisibleLandmark?>(null) }
+    val snapRadiusPx = with(density) { 18.dp.toPx() }
 
     Column(
         modifier = Modifier
@@ -296,7 +300,7 @@ fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
             .background(palette.surfaceSolid)
             .navigationBarsPadding()
     ) {
-        PageTopBar("360° Viewshed Radar Map", "Tap anywhere on the radar to aim, pin, or fly there") {
+        PageTopBar("360° Viewshed Radar Map", "Tap any peak dot or spot to aim, pin, or fly there") {
             vm.navigate(Route.Camera)
         }
 
@@ -332,31 +336,53 @@ fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF0A131C))
                 .border(1.dp, palette.border, RoundedCornerShape(22.dp))
-                .pointerInput(rangeKm, state.observer) {
+                .pointerInput(rangeKm, state.observer, state.visibleLandmarks) {
                     detectTapGestures { offset ->
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val maxR = minOf(cx, cy) * 0.9f
-                        val dx = offset.x - cx
-                        val dy = -(offset.y - cy) // North is up!
-                        val distFrac = (hypot(dx, dy) / maxR).coerceAtMost(1.2f)
-                        val bearing = ((atan2(dx.toDouble(), dy.toDouble()) * 180.0 / PI) + 360.0) % 360.0
-                        val distM = distFrac * rangeKm * 1000.0
-                        tappedPoint = directGeodesic(state.observer.latLon, bearing, distM)
+                        val maxR = minOf(cx, cy) * 0.86f
+                        // First check if user tapped near a known landmark dot on the radar!
+                        var bestLm: VisibleLandmark? = null
+                        var bestPxDist = snapRadiusPx
+                        for (lm in state.visibleLandmarks) {
+                            if (lm.distanceM > rangeKm * 1000.0) continue
+                            val az = Math.toRadians(lm.bearingDeg - 90.0)
+                            val frac = (lm.distanceM / (rangeKm * 1000.0)).toFloat()
+                            val px = cx + (cos(az) * maxR * frac).toFloat()
+                            val py = cy + (sin(az) * maxR * frac).toFloat()
+                            val d = hypot(offset.x - px, offset.y - py)
+                            if (d < bestPxDist) {
+                                bestPxDist = d
+                                bestLm = lm
+                            }
+                        }
+                        if (bestLm != null) {
+                            snappedLandmark = bestLm
+                            tappedPoint = LatLon(bestLm.place.latitude, bestLm.place.longitude)
+                        } else {
+                            snappedLandmark = null
+                            val dx = offset.x - cx
+                            val dy = -(offset.y - cy) // North is up!
+                            val distFrac = (hypot(dx, dy) / maxR).coerceIn(0f, 1.0f)
+                            val bearing = ((atan2(dx.toDouble(), dy.toDouble()) * 180.0 / PI) + 360.0) % 360.0
+                            val distM = distFrac * rangeKm * 1000.0
+                            tappedPoint = directGeodesic(state.observer.latLon, bearing, distM)
+                        }
                     }
                 }
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
-                val maxR = minOf(c.x, c.y) * 0.9f
+                val maxR = minOf(c.x, c.y) * 0.86f
+                val radarGridCol = Color.White.copy(alpha = 0.22f)
 
-                // Range rings
+                // Range rings (always high-contrast on dark #0A131C radar, even in Sunlight theme!)
                 for (f in listOf(0.25f, 0.5f, 0.75f, 1.0f)) {
-                    drawCircle(palette.border, maxR * f, c, style = Stroke(1.2f))
+                    drawCircle(radarGridCol, maxR * f, c, style = Stroke(1.2f))
                 }
                 // N/E/S/W crosshairs
-                drawLine(palette.border, Offset(c.x, c.y - maxR), Offset(c.x, c.y + maxR), 1f)
-                drawLine(palette.border, Offset(c.x - maxR, c.y), Offset(c.x + maxR, c.y), 1f)
+                drawLine(radarGridCol, Offset(c.x, c.y - maxR), Offset(c.x, c.y + maxR), 1f)
+                drawLine(radarGridCol, Offset(c.x - maxR, c.y), Offset(c.x + maxR, c.y), 1f)
 
                 // 360° Viewshed polygon (green = horizon visibility range)
                 val pano = state.panorama
@@ -398,9 +424,9 @@ fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
                         lm.place.isHome -> palette.success
                         lm.place.id == state.target?.place?.id -> palette.warning
                         lm.isVisible -> palette.accentBright
-                        else -> palette.textTertiary.copy(alpha = 0.45f)
+                        else -> Color.White.copy(alpha = 0.35f)
                     }
-                    drawCircle(col, if (lm.place.isHome) 7f else 4f, Offset(px, py))
+                    drawCircle(col, if (lm.place.isHome) 7f else 4.5f, Offset(px, py))
                 }
 
                 // Tapped point marker
@@ -420,20 +446,21 @@ fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
                 drawCircle(palette.accent, 3.5f, c)
             }
 
-            // North label
-            Text(
-                "N",
-                color = palette.danger,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-            )
+            // Cardinal labels on dark radar
+            Text("N", color = palette.danger, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            Text("S", color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+            Text("E", color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp))
+            Text("W", color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp))
         }
 
         // Action bar for tapped radar spot
         val tp = tappedPoint
         if (tp != null) {
             val g = inverseGeodesic(state.observer.latLon, tp)
+            val snapped = snappedLandmark
+            val labelTitle = snapped?.place?.name ?: "Tapped Point"
+            val coordsText = formatLatLon(tp.latitude, tp.longitude, 4)
+            val compactPad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -443,32 +470,54 @@ fun ViewshedMapPage(state: UiState, vm: SightlineViewModel) {
                     .padding(12.dp)
             ) {
                 Text(
-                    "Tapped Point · ${formatDistance(g.distanceM, state.settings.useImperial)} · ${formatBearing(g.bearingDeg)}",
+                    "$labelTitle · ${formatDistance(g.distanceM, state.settings.useImperial)} · ${formatBearing(g.bearingDeg)}",
                     color = palette.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
                             vm.selectTarget(
-                                IndexedPlace("map-${System.currentTimeMillis()}", "Map Pin", String.format("%.4f°N, %.4f°E", tp.latitude, tp.longitude), tp.latitude, tp.longitude, kind = PlaceKind.PIN)
+                                snapped?.place ?: IndexedPlace(
+                                    id = "map-${System.currentTimeMillis()}",
+                                    name = "Map Pin",
+                                    subtitle = coordsText,
+                                    latitude = tp.latitude,
+                                    longitude = tp.longitude,
+                                    kind = PlaceKind.PIN,
+                                )
                             )
                         },
                         modifier = Modifier.weight(1f),
+                        contentPadding = compactPad,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
-                    ) { Text("Aim Here", color = Color.White, fontSize = 12.sp) }
+                    ) { Text("Aim Here", color = Color.White, fontSize = 12.sp, maxLines = 1) }
 
                     OutlinedButton(
-                        onClick = { vm.teleportTo("Map Viewpoint", tp.latitude, tp.longitude) },
+                        onClick = { vm.teleportTo(snapped?.place?.name ?: "Map Viewpoint", tp.latitude, tp.longitude) },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Fly Here", color = palette.success, fontSize = 12.sp) }
+                        contentPadding = compactPad,
+                    ) { Text("Fly Here", color = palette.success, fontSize = 12.sp, maxLines = 1) }
 
                     OutlinedButton(
-                        onClick = { vm.savePin("Map Pin", String.format("%.4f°N, %.4f°E", tp.latitude, tp.longitude), tp.latitude, tp.longitude, selectAfter = true) },
+                        onClick = {
+                            vm.savePin(
+                                name = snapped?.place?.name ?: "Map Pin",
+                                subtitle = snapped?.place?.subtitle ?: coordsText,
+                                lat = tp.latitude,
+                                lon = tp.longitude,
+                                elevationM = snapped?.place?.elevationM,
+                                kind = snapped?.place?.kind ?: PlaceKind.PIN,
+                                selectAfter = true,
+                            )
+                        },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Save Pin", color = palette.textPrimary, fontSize = 12.sp) }
+                        contentPadding = compactPad,
+                    ) { Text("Save Pin", color = palette.textPrimary, fontSize = 12.sp, maxLines = 1) }
                 }
             }
         }
@@ -487,6 +536,7 @@ fun PhotoPeakIdPage(
     val palette = LocalSightlinePalette.current
     val context = LocalContext.current
     val p = state.photoId
+    val latestFovDeg by rememberUpdatedState(p.fovDeg)
     val basis = remember(p.headingDeg, p.pitchDeg, p.fovDeg) {
         basisFromPose(CameraPose(p.headingDeg, p.pitchDeg, 0.0, p.fovDeg))
     }
@@ -499,6 +549,9 @@ fun PhotoPeakIdPage(
     ) {
         PageTopBar("Photo Peak Identifier", p.infoMessage) { vm.navigate(Route.Camera) }
 
+        var boxW by remember { mutableStateOf(0f) }
+        var boxH by remember { mutableStateOf(0f) }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -507,7 +560,7 @@ fun PhotoPeakIdPage(
                 .pointerInput(Unit) {
                     detectDragGestures { change, drag ->
                         change.consume()
-                        val degPerPx = p.fovDeg / size.width.coerceAtLeast(320)
+                        val degPerPx = latestFovDeg / size.width.coerceAtLeast(320)
                         vm.adjustPhotoIdPose(-drag.x * degPerPx, drag.y * degPerPx)
                     }
                 }
@@ -529,24 +582,38 @@ fun PhotoPeakIdPage(
                 }
             }
 
-            // Interactive PeakFinder wireframe & peak markers over the photo!
+            // Interactive PeakFinder wireframe & peak markers over the photo (monotonic across North 0°/360°!)
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
+                if (boxW != w || boxH != h) {
+                    boxW = w
+                    boxH = h
+                }
                 val pano = p.panorama
                 if (pano != null && pano.hasTerrain) {
+                    val n = pano.azimuthCount
+                    val centerIdx = (((p.headingDeg / pano.stepDeg).roundToInt()) % n + n) % n
+                    val halfSteps = ((p.fovDeg * 0.72) / pano.stepDeg).roundToInt().coerceAtMost(n / 2)
                     for (b in pano.bandElevationsDeg.indices) {
                         val band = pano.bandElevationsDeg[b]
                         val path = Path()
                         var started = false
-                        for (i in 0 until pano.azimuthCount) {
+                        var prevX = 0f
+                        for (step in -halfSteps..halfSteps) {
+                            val i = ((centerIdx + step) % n + n) % n
                             val az = i * pano.stepDeg
-                            if (abs(signedDeltaDegrees(p.headingDeg, az)) > p.fovDeg * 0.72) continue
                             val el = band[i]
-                            if (el.isNaN()) continue
+                            if (el.isNaN()) { started = false; continue }
                             val hit = projectDirection(az, el.toDouble(), basis, w, h)
-                            if (hit.depthM <= 0.4) continue
-                            if (!started) { path.moveTo(hit.x, hit.y); started = true } else path.lineTo(hit.x, hit.y)
+                            if (hit.depthM <= 0.4) { started = false; continue }
+                            if (!started || abs(hit.x - prevX) > w * 0.22f) {
+                                path.moveTo(hit.x, hit.y)
+                                started = true
+                            } else {
+                                path.lineTo(hit.x, hit.y)
+                            }
+                            prevX = hit.x
                         }
                         if (started) drawPath(path, palette.sunGold.copy(alpha = 0.85f), style = Stroke(2.2f))
                     }
@@ -556,6 +623,47 @@ fun PhotoPeakIdPage(
                     if (hit.onScreen) {
                         drawCircle(palette.accentBright, 6f, Offset(hit.x, hit.y))
                         drawCircle(Color.White, 2.5f, Offset(hit.x, hit.y))
+                    }
+                }
+            }
+
+            // Live peak name pills on top of the photo preview so the user sees peak names BEFORE exporting!
+            if (boxW > 100f && boxH > 100f) {
+                val photoTags = remember(p.landmarks, basis, boxW, boxH) {
+                    val placed = ArrayList<Pair<VisibleLandmark, Offset>>(8)
+                    for (lm in p.landmarks) {
+                        if (placed.size >= 8) break
+                        if (!lm.isVisible) continue
+                        val hit = projectDirection(lm.bearingDeg, lm.apparentElevationDeg, basis, boxW, boxH)
+                        if (!hit.onScreen) continue
+                        if (placed.any { (_, pt) -> abs(pt.x - hit.x) < 160f && abs(pt.y - hit.y) < 56f }) continue
+                        placed += lm to Offset(hit.x, hit.y)
+                    }
+                    placed
+                }
+                for ((lm, pt) in photoTags) {
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (pt.x - 60f).coerceIn(8f, (boxW - 140f).coerceAtLeast(8f)).roundToInt(),
+                                    (pt.y - 44f).coerceIn(8f, (boxH - 44f).coerceAtLeast(8f)).roundToInt(),
+                                )
+                            }
+                            .widthIn(max = 128.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xCC0D141F))
+                            .border(0.8.dp, palette.sunGold.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = lm.place.name,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -575,15 +683,22 @@ fun PhotoPeakIdPage(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPickPhoto, modifier = Modifier.weight(1f)) {
-                    Text("Change Photo", color = palette.textPrimary)
+                    Text("Change Photo", color = palette.textPrimary, maxLines = 1)
                 }
                 Button(
                     onClick = {
-                        val file = SnapshotExporter.renderPostcard(
+                        val bmp = p.bitmap ?: return@Button
+                        val aspect = bmp.width.toDouble() / bmp.height.coerceAtLeast(1).toDouble()
+                        val (outW, outH) = if (aspect >= 1.0) {
+                            1920 to (1920.0 / aspect).roundToInt().coerceIn(720, 1920)
+                        } else {
+                            (1920.0 * aspect).roundToInt().coerceIn(720, 1920) to 1920
+                        }
+                        vm.exportAndShareSnapshot(
                             context = context,
-                            background = p.bitmap,
-                            width = 1440,
-                            height = 1920,
+                            background = bmp,
+                            width = outW,
+                            height = outH,
                             basis = basis,
                             headingDeg = p.headingDeg,
                             observerLat = p.latitude,
@@ -592,15 +707,14 @@ fun PhotoPeakIdPage(
                             panorama = p.panorama,
                             landmarks = p.landmarks,
                             targetTitle = "Labeled Photo",
-                            imperial = state.settings.useImperial,
+                            chooserTitle = "Share Labeled Mountain Photo",
                         )
-                        SnapshotExporter.shareFile(context, file, "image/png", "Share Labeled Mountain Photo")
                     },
                     enabled = p.bitmap != null,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
                 ) {
-                    Text("Export Labeled Photo", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Export Photo", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -611,7 +725,11 @@ fun PhotoPeakIdPage(
 // 4. SETTINGS, IN-APP AUTO-UPDATER & WORLDWIDE OFFLINE PACKS PAGE
 // =========================================================================
 @Composable
-fun SettingsPage(state: UiState, vm: SightlineViewModel) {
+fun SettingsPage(
+    state: UiState,
+    vm: SightlineViewModel,
+    onRequestPermissions: () -> Unit,
+) {
     val palette = LocalSightlinePalette.current
     val s = state.settings
     var apiKeyDraft by remember(s.googlePlacesApiKey) { mutableStateOf(s.googlePlacesApiKey) }
@@ -621,6 +739,7 @@ fun SettingsPage(state: UiState, vm: SightlineViewModel) {
             .fillMaxSize()
             .background(palette.surfaceSolid)
             .navigationBarsPadding()
+            .imePadding()
     ) {
         PageTopBar("Settings", "Sightline v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})") {
             vm.navigate(Route.Camera)
@@ -633,6 +752,26 @@ fun SettingsPage(state: UiState, vm: SightlineViewModel) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // --- PERMISSIONS CARD (shown whenever Camera or Location was denied) ---
+            if (!state.hasCameraPermission || !state.hasLocationPermission) {
+                SectionCard("PERMISSIONS REQUIRED") {
+                    val missing = buildList {
+                        if (!state.hasCameraPermission) add("Camera (for live AR viewfinder)")
+                        if (!state.hasLocationPermission) add("Location (for GPS position & bearing)")
+                    }.joinToString(" and ")
+                    Text("Missing: $missing.", color = palette.warning, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onRequestPermissions,
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.warning),
+                    ) {
+                        Icon(Icons.Outlined.Security, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Grant Permissions", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
             // --- IN-APP AUTO-UPDATER CARD ---
             SectionCard("APP AUTO-UPDATER (GITHUB RELEASES)") {
                 Text(
@@ -731,6 +870,43 @@ fun SettingsPage(state: UiState, vm: SightlineViewModel) {
                         Text("Download 50 km Offline Pack Here", color = Color.White)
                     }
                 }
+                if (state.offlineRegions.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    state.offlineRegions.forEach { reg ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.surfaceSolid.copy(alpha = 0.6f))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(reg.name, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val mb = reg.sizeBytes / (1024.0 * 1024.0)
+                                Text(
+                                    "${reg.tileCount} tiles · ${reg.placeCount} places · ${String.format("%.1f MB", mb)}",
+                                    color = palette.textTertiary,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            Icon(
+                                Icons.Outlined.Flight,
+                                "Fly to region",
+                                tint = palette.accentBright,
+                                modifier = Modifier.size(20.dp).clickable { vm.teleportTo(reg.name, reg.centerLat, reg.centerLon) },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Icon(
+                                Icons.Outlined.Delete,
+                                "Remove region",
+                                tint = palette.danger.copy(alpha = 0.85f),
+                                modifier = Modifier.size(19.dp).clickable { vm.deleteOfflineRegion(reg) },
+                            )
+                        }
+                    }
+                }
                 SettingSwitch("Auto-cache terrain when traveling outside Kerala", s.autoFetchGlobalDem) { v ->
                     vm.updateSettings { it.copy(autoFetchGlobalDem = v) }
                 }
@@ -761,7 +937,12 @@ fun SettingsPage(state: UiState, vm: SightlineViewModel) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.updateSettings { it.copy(googlePlacesApiKey = apiKeyDraft) }; vm.showBanner("API key saved") }) {
+                    Button(onClick = {
+                        val trimmed = apiKeyDraft.trim()
+                        apiKeyDraft = trimmed
+                        vm.updateSettings { it.copy(googlePlacesApiKey = trimmed) }
+                        vm.showBanner(if (trimmed.isEmpty()) "API key cleared" else "API key saved")
+                    }) {
                         Text("Save Key")
                     }
                     OutlinedButton(onClick = { apiKeyDraft = ""; vm.updateSettings { it.copy(googlePlacesApiKey = "") }; vm.showBanner("API key cleared") }) {
@@ -774,10 +955,11 @@ fun SettingsPage(state: UiState, vm: SightlineViewModel) {
             SectionCard("INDOOR DEMO VIEWPOINTS") {
                 Text("Preview Sightline's Illikkal Kallu -> Pezhathamavu AR sightline indoors:", color = palette.textSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
+                val compactPad = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { vm.applyDemoScene("main") }, modifier = Modifier.weight(1f)) { Text("Illikkal", fontSize = 11.sp) }
-                    OutlinedButton(onClick = { vm.applyDemoScene("offscreen") }, modifier = Modifier.weight(1f)) { Text("Turn Guide", fontSize = 11.sp) }
-                    OutlinedButton(onClick = { vm.applyDemoScene("live") }, modifier = Modifier.weight(1f)) { Text("Live GPS", fontSize = 11.sp) }
+                    OutlinedButton(onClick = { vm.applyDemoScene("main") }, modifier = Modifier.weight(1f), contentPadding = compactPad) { Text("Illikkal", fontSize = 11.sp, maxLines = 1) }
+                    OutlinedButton(onClick = { vm.applyDemoScene("offscreen") }, modifier = Modifier.weight(1f), contentPadding = compactPad) { Text("Turn Guide", fontSize = 11.sp, maxLines = 1) }
+                    OutlinedButton(onClick = { vm.applyDemoScene("live") }, modifier = Modifier.weight(1f), contentPadding = compactPad) { Text("Live GPS", fontSize = 11.sp, maxLines = 1) }
                 }
             }
 

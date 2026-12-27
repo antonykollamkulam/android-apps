@@ -18,11 +18,26 @@ class PlaceCatalog(private val context: Context) {
 
     fun loadBundled(dem: ElevationSource?): List<IndexedPlace> {
         val list = ArrayList<IndexedPlace>(256)
-        val seen = HashSet<String>()
+        val seenByName = HashMap<String, MutableList<Pair<Double, Double>>>()
+        val seenIds = HashSet<String>()
+        var idSeq = 0
 
         fun addUnique(p: IndexedPlace) {
-            val key = "${p.name.lowercase()}_${(p.latitude * 1000).toInt()}_${(p.longitude * 1000).toInt()}"
-            if (seen.add(key)) list += p
+            if (!p.latitude.isFinite() || !p.longitude.isFinite()) return
+            val normName = p.name.trim().lowercase()
+            if (normName.isBlank()) return
+            val existingCoords = seenByName[normName]
+            if (existingCoords != null && existingCoords.any { (la, lo) ->
+                    kotlin.math.abs(la - p.latitude) < 0.0025 && kotlin.math.abs(lo - p.longitude) < 0.0025
+                }
+            ) {
+                return
+            }
+            seenByName.getOrPut(normName) { ArrayList(2) }.add(p.latitude to p.longitude)
+            val safeId = if (seenIds.add(p.id)) p.id else "${p.id}-${++idSeq}".also { seenIds.add(it) }
+            val safeElev = p.elevationM?.takeIf { it.isFinite() }
+            val safeProm = p.prominenceM?.takeIf { it.isFinite() }
+            list += p.copy(id = safeId, elevationM = safeElev, prominenceM = safeProm)
         }
 
         // Canonical Illikkal Kallu peak (with published summit height)
@@ -40,25 +55,28 @@ class PlaceCatalog(private val context: Context) {
             )
         )
 
-        // 1. Curated places
+        // 1. Curated places (per-element fault tolerance)
         runCatching {
             val raw = context.assets.open("places/curated.json").bufferedReader().use { it.readText() }
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val lat = o.getDouble("lat")
-                val lon = o.getDouble("lon")
-                val name = o.getString("name")
-                val subtitle = o.optString("subtitle", "")
-                val kindStr = o.optString("kind", "place").lowercase()
-                val kind = when (kindStr) {
-                    "peak" -> PlaceKind.PEAK
-                    "viewpoint" -> PlaceKind.VIEWPOINT
-                    "water" -> PlaceKind.WATER
-                    else -> PlaceKind.PLACE
+                runCatching {
+                    val o = arr.getJSONObject(i)
+                    val lat = o.optDouble("lat", Double.NaN)
+                    val lon = o.optDouble("lon", Double.NaN)
+                    val name = o.optCleanString("name") ?: return@runCatching
+                    if (!lat.isFinite() || !lon.isFinite()) return@runCatching
+                    val subtitle = o.optCleanString("subtitle").orEmpty()
+                    val kindStr = (o.optCleanString("kind") ?: "place").lowercase()
+                    val kind = when (kindStr) {
+                        "peak" -> PlaceKind.PEAK
+                        "viewpoint" -> PlaceKind.VIEWPOINT
+                        "water" -> PlaceKind.WATER
+                        else -> PlaceKind.PLACE
+                    }
+                    val elev = o.optFiniteDouble("ele") ?: dem?.sample(lat, lon)
+                    addUnique(IndexedPlace("curated-$i", name, subtitle, lat, lon, elev, kind, "curated"))
                 }
-                val elev = if (o.has("ele")) o.optDouble("ele") else dem?.sample(lat, lon)
-                addUnique(IndexedPlace("curated-$i", name, subtitle, lat, lon, elev, kind, "curated"))
             }
         }
 
@@ -82,6 +100,17 @@ class PlaceCatalog(private val context: Context) {
     }
 
     companion object {
+        private fun JSONObject.optCleanString(key: String): String? {
+            if (isNull(key)) return null
+            return optString(key, "").trim().takeIf { it.isNotEmpty() }
+        }
+
+        private fun JSONObject.optFiniteDouble(key: String): Double? {
+            if (isNull(key)) return null
+            val v = optDouble(key, Double.NaN)
+            return v.takeIf { it.isFinite() }
+        }
+
         fun parseOsmJson(rawJson: String, dem: ElevationSource?, source: String): List<IndexedPlace> {
             val result = ArrayList<IndexedPlace>()
             val root = JSONObject(rawJson)
@@ -89,17 +118,16 @@ class PlaceCatalog(private val context: Context) {
             for (i in 0 until elements.length()) {
                 val el = elements.optJSONObject(i) ?: continue
                 val tags = el.optJSONObject("tags") ?: continue
-                val name = tags.optString("name:en").takeIf { it.isNotBlank() }
-                    ?: tags.optString("name").takeIf { it.isNotBlank() }
+                val name = tags.optCleanString("name:en")
+                    ?: tags.optCleanString("name")
                     ?: continue
-                val lat = if (el.has("lat")) el.optDouble("lat") else el.optJSONObject("center")?.optDouble("lat") ?: Double.NaN
-                val lon = if (el.has("lon")) el.optDouble("lon") else el.optJSONObject("center")?.optDouble("lon") ?: Double.NaN
-                if (!lat.isFinite() || !lon.isFinite()) continue
+                val lat = el.optFiniteDouble("lat") ?: el.optJSONObject("center")?.optFiniteDouble("lat") ?: continue
+                val lon = el.optFiniteDouble("lon") ?: el.optJSONObject("center")?.optFiniteDouble("lon") ?: continue
 
-                val natural = tags.optString("natural")
-                val placeTag = tags.optString("place")
-                val tourism = tags.optString("tourism")
-                val waterway = tags.optString("waterway")
+                val natural = tags.optCleanString("natural").orEmpty()
+                val placeTag = tags.optCleanString("place").orEmpty()
+                val tourism = tags.optCleanString("tourism").orEmpty()
+                val waterway = tags.optCleanString("waterway").orEmpty()
 
                 val kind = when {
                     natural == "peak" || natural == "volcano" || natural == "saddle" -> PlaceKind.PEAK
@@ -108,9 +136,9 @@ class PlaceCatalog(private val context: Context) {
                     else -> PlaceKind.PLACE
                 }
 
-                val eleTag = tags.optString("ele").replace("m", "", ignoreCase = true).trim().toDoubleOrNull()
+                val eleTag = tags.optCleanString("ele")?.replace("m", "", ignoreCase = true)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
                 val elev = eleTag ?: dem?.sample(lat, lon)
-                val prom = tags.optString("prominence").replace("m", "", ignoreCase = true).trim().toDoubleOrNull()
+                val prom = tags.optCleanString("prominence")?.replace("m", "", ignoreCase = true)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
                 val typeLabel = when {
                     natural == "peak" -> "Peak"
@@ -122,11 +150,11 @@ class PlaceCatalog(private val context: Context) {
                     placeTag.isNotBlank() -> placeTag.replaceFirstChar { it.uppercase() }
                     else -> "Place"
                 }
-                val district = tags.optString("is_in:district").takeIf { it.isNotBlank() }
-                    ?.replaceFirstChar { it.uppercase() }
+                val district = tags.optCleanString("is_in:district")?.replaceFirstChar { it.uppercase() }
                 val subtitle = if (district != null) "$typeLabel · $district" else typeLabel
-                val wiki = tags.optString("wikipedia").takeIf { it.isNotBlank() }
-                val id = "osm-${el.optLong("id", i.toLong())}"
+                val wiki = tags.optCleanString("wikipedia")
+                val osmId = el.optLong("id", -1L)
+                val id = if (osmId > 0) "osm-$osmId" else "osm-$source-$i"
 
                 result += IndexedPlace(
                     id = id,

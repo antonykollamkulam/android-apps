@@ -105,11 +105,11 @@ class OrientationController(
 
     // Magnetic health monitoring
     private var smoothedFieldUt: Double? = null
-    private var expectedFieldUt: Double = 41.0 // Kerala default (~41 µT), updated from GeomagneticField
+    @Volatile private var expectedFieldUt: Double = 41.0 // Kerala default (~41 µT), updated from GeomagneticField
     private var sensorStatus = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
-    private var declinationDeg = 0.0
-    private var headingOffsetDeg = 0.0
-    private var pitchOffsetDeg = 0.0
+    @Volatile private var declinationDeg = 0.0
+    @Volatile private var headingOffsetDeg = 0.0
+    @Volatile private var pitchOffsetDeg = 0.0
     private var lastEmitMs = 0L
 
     @Volatile
@@ -119,7 +119,8 @@ class OrientationController(
     var latestPressureHpa: Float? = null
         private set
 
-    val hasGyroscope: Boolean get() = gameSensor != null || rotationSensor != null
+    val currentHeadingOffsetDeg: Double get() = headingOffsetDeg
+    val hasGyroscope: Boolean get() = gameSensor != null
     val hasCompassSensors: Boolean get() = rotationSensor != null || geoMagSensor != null || (accelSensor != null && magSensor != null)
 
     fun setDeclination(degreesEast: Double) {
@@ -193,6 +194,9 @@ class OrientationController(
     fun stop() {
         if (!started) return
         started = false
+        gyroHoldOffsetQuat = null
+        hasAccel = false
+        hasMag = false
         sensors?.unregisterListener(this)
     }
 
@@ -200,7 +204,7 @@ class OrientationController(
         when (event.sensor.type) {
             Sensor.TYPE_PRESSURE -> {
                 val hpa = event.values.firstOrNull() ?: return
-                if (hpa in 300f..1150f) {
+                if (hpa.isFinite() && hpa in 300f..1150f) {
                     val prev = latestPressureHpa
                     latestPressureHpa = if (prev == null) hpa else prev * 0.85f + hpa * 0.15f
                 }
@@ -247,17 +251,28 @@ class OrientationController(
                 var q = Quat.fromRotationMatrix(rawMatrix)
 
                 if (activeMode == SensorSourceMode.GAME_GYRO_HOLD) {
-                    // Anchor full 3D gyro frame to last known calibrated world orientation!
+                    // Anchor GAME_ROTATION_VECTOR using a PURE-Z yaw quaternion so gravity stays
+                    // strictly vertical and horizon never tilts/wobbles when panning 360°!
                     val offset = gyroHoldOffsetQuat ?: run {
-                        val worldRef = lastWorldQuat ?: q
-                        (worldRef * q.conjugate()).also { gyroHoldOffsetQuat = it }
+                        val worldRef = lastWorldQuat
+                        val pureYaw = if (worldRef != null) {
+                            val wPose = basisFromRotationMatrix(worldRef.toRotationMatrix(), displayRotationDeg).toPose()
+                            val gPose = basisFromRotationMatrix(q.toRotationMatrix(), displayRotationDeg).toPose()
+                            val yawDelta = app.sightline.core.geo.signedDeltaDegrees(gPose.headingDeg, wPose.headingDeg)
+                            // Clockwise yaw around world +Z is -yawDelta (right-hand rule)
+                            Quat.fromAxisAngle(app.sightline.core.geo.Vec3(0.0, 0.0, 1.0), -yawDelta)
+                        } else {
+                            Quat.IDENTITY
+                        }
+                        pureYaw.also { gyroHoldOffsetQuat = it }
                     }
                     q = (offset * q).normalized()
                 } else {
                     lastWorldQuat = q
                 }
 
-                val accDeg = if (event.values.size > 4 && event.values[4] >= 0f && event.values[4].isFinite()) {
+                // Many OEM HALs leave values[4] = 0.0f when unpopulated -> require > 1e-4f
+                val accDeg = if (event.values.size > 4 && event.values[4] > 1e-4f && event.values[4].isFinite()) {
                     Math.toDegrees(event.values[4].toDouble()).coerceIn(0.5, 45.0)
                 } else null
 
@@ -353,8 +368,8 @@ class OrientationController(
 
 /**
  * Hardened LocationController:
- * - Immediately seeds from lastKnownLocation (Fused + GPS + Network) so cold start never hangs
- * - Requests high-accuracy fused updates with seamless LocationManager fallback
+ * - Immediately seeds from lastKnownLocation (Fused + GPS + Network) without overwriting newer fixes
+ * - Requests high-accuracy fused updates with true async LocationManager fallback on GMS failures
  */
 class LocationController(
     context: Context,
@@ -363,16 +378,20 @@ class LocationController(
     private val app = context.applicationContext
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(app) }
     private val manager = app.getSystemService(LocationManager::class.java)
-    private var started = false
+    @Volatile private var started = false
+    private var lastEmittedTimeMs = 0L
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            result.lastLocation?.let { emit(it, "fused") }
+            if (!started) return
+            result.lastLocation?.let { emit(it, "fused", isLive = true) }
         }
     }
 
     private val listener = object : LocationListener {
-        override fun onLocationChanged(location: Location) = emit(location, location.provider ?: "gps")
+        override fun onLocationChanged(location: Location) {
+            if (started) emit(location, location.provider ?: "gps", isLive = true)
+        }
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
         override fun onProviderEnabled(provider: String) = Unit
@@ -387,26 +406,40 @@ class LocationController(
         // 1. Seed immediately with last known location so user never stares at blank coordinates
         runCatching {
             fused.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null) emit(loc, "last-fused")
+                if (started && loc != null) emit(loc, "last-fused", isLive = false)
             }
         }
         runCatching {
             val bestLast = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 .mapNotNull { p -> runCatching { manager?.getLastKnownLocation(p) }.getOrNull() }
                 .maxByOrNull { it.time }
-            if (bestLast != null) emit(bestLast, "last-${bestLast.provider}")
+            if (bestLast != null) emit(bestLast, "last-${bestLast.provider}", isLive = false)
         }
 
-        // 2. Live high-accuracy updates
+        // 2. Live high-accuracy updates with real async fallback on GMS failure!
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
             .setMinUpdateIntervalMillis(750L)
             .build()
-        val fusedOk = runCatching {
+        val syncOk = runCatching {
             fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnFailureListener {
+                    if (started) startLocationManagerFallback()
+                }
         }.isSuccess
-        if (!fusedOk) {
-            runCatching { manager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 1f, listener) }
-            runCatching { manager?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 2f, listener) }
+        if (!syncOk) {
+            startLocationManagerFallback()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startLocationManagerFallback() {
+        val mgr = manager ?: return
+        val providers = runCatching { mgr.allProviders }.getOrDefault(emptyList())
+        if (LocationManager.GPS_PROVIDER in providers) {
+            runCatching { mgr.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 1f, listener, Looper.getMainLooper()) }
+        }
+        if (LocationManager.NETWORK_PROVIDER in providers) {
+            runCatching { mgr.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 2f, listener, Looper.getMainLooper()) }
         }
     }
 
@@ -417,8 +450,12 @@ class LocationController(
         runCatching { manager?.removeUpdates(listener) }
     }
 
-    private fun emit(location: Location, provider: String) {
+    private fun emit(location: Location, provider: String, isLive: Boolean) {
         if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
+        val ts = location.time.takeIf { it > 0 } ?: System.currentTimeMillis()
+        // Never allow an older cached lastLocation callback to overwrite a fresher fix!
+        if (!isLive && ts < lastEmittedTimeMs) return
+        if (ts > lastEmittedTimeMs) lastEmittedTimeMs = ts
         onSample(
             LocationSample(
                 latitude = location.latitude,
@@ -426,7 +463,7 @@ class LocationController(
                 accuracyM = if (location.hasAccuracy()) location.accuracy else null,
                 altitudeWgs84M = if (location.hasAltitude()) location.altitude else null,
                 provider = provider,
-                timestampMs = location.time.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                timestampMs = ts,
                 speedMps = if (location.hasSpeed()) location.speed else null,
                 bearingDeg = if (location.hasBearing()) location.bearing else null,
             )
@@ -449,6 +486,11 @@ class HapticGuide(context: Context) {
 
     private var lastTickMs = 0L
     private var wasLocked = false
+
+    fun reset() {
+        wasLocked = false
+        lastTickMs = 0L
+    }
 
     fun updateGuidance(deltaDeg: Double, onScreen: Boolean) {
         val vib = vibrator ?: return
@@ -489,10 +531,12 @@ class HapticGuide(context: Context) {
 
 /** Relative height change from barometric pressure change (metres). Positive when pressure falls. */
 fun barometricDeltaM(referenceHpa: Float, currentHpa: Float, temperatureC: Float = 24f): Double {
+    if (!referenceHpa.isFinite() || !currentHpa.isFinite() || !temperatureC.isFinite()) return 0.0
     if (referenceHpa <= 0f || currentHpa <= 0f) return 0.0
     val t = temperatureC + 273.15
     val exponent = 287.05 * 0.0065 / 9.80665
-    return (t / 0.0065) * (1.0 - (currentHpa / referenceHpa).toDouble().pow(exponent))
+    val delta = (t / 0.0065) * (1.0 - (currentHpa / referenceHpa).toDouble().pow(exponent))
+    return if (delta.isFinite()) delta else 0.0
 }
 
 fun movedMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

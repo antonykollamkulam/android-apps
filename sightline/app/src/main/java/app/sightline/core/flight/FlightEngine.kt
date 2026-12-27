@@ -174,7 +174,7 @@ object FlightEngine {
 
     /**
      * Computes Closest Point of Approach along the current aircraft track to [target]
-     * (e.g., Pezhathamavu Home or Mount Everest!), returning which window sees it and ETA minutes!
+     * using exact spherical cross-track & along-track formulas!
      */
     fun computePassingAlert(
         pose: FlightPoseEstimate,
@@ -184,8 +184,11 @@ object FlightEngine {
         val relDeg = signedDeltaDegrees(pose.aircraftHeadingDeg, geo.bearingDeg)
         val relRad = relDeg.toRadians()
         val side = if (relDeg < 0.0) WindowSide.LEFT else WindowSide.RIGHT
-        val alongTrackM = geo.distanceM * cos(relRad)
-        val crossTrackM = abs(geo.distanceM * sin(relRad))
+        val delta13 = geo.distanceM / Canon.MEAN_RADIUS_M
+        val sinD13 = sin(delta13)
+        val xtRad = kotlin.math.asin((sinD13 * sin(relRad)).coerceIn(-1.0, 1.0))
+        val crossTrackM = abs(xtRad) * Canon.MEAN_RADIUS_M
+        val alongTrackM = kotlin.math.atan2(sinD13 * cos(relRad), cos(delta13)) * Canon.MEAN_RADIUS_M
         val passed = alongTrackM < -15_000.0
         val etaMin = if (alongTrackM <= 0.0) 0 else ((alongTrackM / 1000.0) / pose.groundSpeedKmh.coerceAtLeast(200.0) * 60.0).roundToInt()
         return PassingAlert(
@@ -216,30 +219,41 @@ object FlightEngine {
         val totalDistM = inverseGeodesic(origLl, destLl).distanceM.coerceAtLeast(10_000.0)
         val flightDurationMs = ((totalDistM / 1000.0) / cruiseSpeedKmh * 3_600_000.0).toLong()
 
-        val leftNames = LinkedHashSet<String>()
-        val rightNames = LinkedHashSet<String>()
-        var leftScore = 0.0
-        var rightScore = 0.0
+        // Track closest point per landmark so each landmark is assigned strictly to ONE window side!
+        data class BestSide(val name: String, val side: WindowSide, val distM: Double, val weight: Double)
+        val bestByLandmark = LinkedHashMap<String, BestSide>()
 
         var bestHomeDistM = Double.POSITIVE_INFINITY
         var bestHomeSide: WindowSide? = null
 
+        var daylightCount = 0
         var sunLeftCount = 0
         var sunRightCount = 0
-        var sunriseOrSunset = false
+        var goldenLeftCount = 0
+        var goldenRightCount = 0
 
-        val samples = 24
+        val samples = (totalDistM / 120_000.0).roundToInt().coerceIn(24, 96)
         for (i in 0..samples) {
             val f = i.toDouble() / samples
             val (pt, hdg) = interpolateGreatCircle(origLl, destLl, f)
             val tMs = departureMillis + (flightDurationMs * f).toLong()
 
-            // Sun side check
+            // Sun side check (strictly side-window cone 20°..160°, ignoring nose/tail fuselage!)
             val sun = Ephemeris.sunPosition(pt.latitude, pt.longitude, tMs)
-            if (sun.elevationDeg in -4.0..10.0) sunriseOrSunset = true
             if (sun.elevationDeg > -2.0) {
+                daylightCount++
                 val sunRel = signedDeltaDegrees(hdg, sun.azimuthDeg)
-                if (sunRel < -15.0) sunLeftCount++ else if (sunRel > 15.0) sunRightCount++
+                val absRel = abs(sunRel)
+                if (absRel in 20.0..160.0) {
+                    val isGolden = sun.elevationDeg in -2.0..10.0
+                    if (sunRel < 0.0) {
+                        sunLeftCount++
+                        if (isGolden) goldenLeftCount++
+                    } else {
+                        sunRightCount++
+                        if (isGolden) goldenRightCount++
+                    }
+                }
             }
 
             // Home proximity check
@@ -252,47 +266,76 @@ object FlightEngine {
                 }
             }
 
-            // Notable scenic landmarks within 240 km of route
+            // Notable scenic landmarks within 240 km of route (skip Home here to avoid double-scoring!)
             for (lm in landmarks) {
+                if (lm.isHome) continue
                 val g = inverseGeodesic(pt, LatLon(lm.latitude, lm.longitude))
                 if (g.distanceM in 15_000.0..240_000.0) {
                     val rel = signedDeltaDegrees(hdg, g.bearingDeg)
                     if (abs(rel) in 20.0..155.0) {
-                        val w = if (lm.isHome) 25.0 else if (lm.elevationM != null && lm.elevationM > 1500.0) 6.0 else 2.5
-                        if (rel < 0.0) {
-                            if (leftNames.add(lm.name)) leftScore += w
-                        } else {
-                            if (rightNames.add(lm.name)) rightScore += w
+                        val side = if (rel < 0.0) WindowSide.LEFT else WindowSide.RIGHT
+                        val w = if (lm.elevationM != null && lm.elevationM > 1500.0) 6.0 else 2.5
+                        val key = lm.name.lowercase()
+                        val prev = bestByLandmark[key]
+                        if (prev == null || g.distanceM < prev.distM) {
+                            bestByLandmark[key] = BestSide(lm.name, side, g.distanceM, w)
                         }
                     }
                 }
             }
         }
 
-        val homeVisible = bestHomeDistM <= 300_000.0
-        if (homeVisible && bestHomeSide == WindowSide.LEFT) leftScore += 18.0
-        if (homeVisible && bestHomeSide == WindowSide.RIGHT) rightScore += 18.0
+        val leftNames = ArrayList<String>()
+        val rightNames = ArrayList<String>()
+        var leftScore = 0.0
+        var rightScore = 0.0
+        for (entry in bestByLandmark.values.sortedByDescending { it.weight }) {
+            if (entry.side == WindowSide.LEFT) {
+                leftNames += entry.name
+                leftScore += entry.weight
+            } else {
+                rightNames += entry.name
+                rightScore += entry.weight
+            }
+        }
 
+        val homeVisible = bestHomeDistM <= 300_000.0
+        if (homeVisible && bestHomeSide == WindowSide.LEFT) {
+            leftScore += 25.0
+            if (homePlace != null) leftNames.add(0, homePlace.name)
+        } else if (homeVisible && bestHomeSide == WindowSide.RIGHT) {
+            rightScore += 25.0
+            if (homePlace != null) rightNames.add(0, homePlace.name)
+        }
+
+        val isNightFlight = daylightCount == 0
+        val hasGoldenLeft = goldenLeftCount > 0
+        val hasGoldenRight = goldenRightCount > 0
+        val hasGolden = hasGoldenLeft || hasGoldenRight
+        val goldenSide = when {
+            goldenLeftCount > goldenRightCount -> WindowSide.LEFT
+            goldenRightCount > goldenLeftCount -> WindowSide.RIGHT
+            else -> null
+        }
         val sunSide = when {
             sunLeftCount > sunRightCount + 2 -> WindowSide.LEFT
             sunRightCount > sunLeftCount + 2 -> WindowSide.RIGHT
             else -> null
         }
 
-        // If golden sunrise/sunset, reward the sun side; if harsh daytime sun, gently reward the shaded side!
-        if (sunSide != null) {
-            if (sunriseOrSunset) {
-                if (sunSide == WindowSide.LEFT) leftScore += 8.0 else rightScore += 8.0
-            } else {
-                if (sunSide == WindowSide.LEFT) rightScore += 4.0 else leftScore += 4.0
-            }
+        // Reward golden-hour window side; for harsh daytime glare, gently favor the shaded side!
+        if (goldenSide != null) {
+            if (goldenSide == WindowSide.LEFT) leftScore += 8.0 else rightScore += 8.0
+        } else if (sunSide != null) {
+            if (sunSide == WindowSide.LEFT) rightScore += 4.0 else leftScore += 4.0
         }
 
         val recommended = if (rightScore > leftScore) WindowSide.RIGHT else WindowSide.LEFT
         val sunPhrase = when {
-            sunSide == null -> "Night flight (great for glowing city lights on both sides!)"
-            sunriseOrSunset -> "Sunrise/Sunset glows on the ${sunSide.label}!"
-            else -> "Direct daytime sun on ${sunSide.label} (${if (sunSide == WindowSide.LEFT) "Right" else "Left"} has less glare)"
+            isNightFlight -> "Night flight (great for glowing city lights on both sides!)"
+            goldenSide != null -> "Sunrise/Sunset glows on the ${goldenSide.label}!"
+            sunSide != null -> "Direct daytime sun on ${sunSide.label} (${if (sunSide == WindowSide.LEFT) "Right" else "Left"} has less glare)"
+            else -> "Daytime flight with balanced sun along the nose/tail"
         }
         val homePhrase = if (homeVisible && bestHomeSide != null && homePlace != null) {
             " · Passes ${(bestHomeDistM / 1000.0).roundToInt()} km from ${homePlace.name} on ${bestHomeSide.label}!"
@@ -300,12 +343,12 @@ object FlightEngine {
 
         return SeatRecommendation(
             recommendedSide = recommended,
-            leftLandmarks = leftNames.take(6),
-            rightLandmarks = rightNames.take(6),
+            leftLandmarks = leftNames.distinct().take(6),
+            rightLandmarks = rightNames.distinct().take(6),
             homeWindowSide = if (homeVisible) bestHomeSide else null,
             homeClosestKm = if (homeVisible) bestHomeDistM / 1000.0 else null,
-            sunSide = sunSide,
-            hasSunriseOrSunset = sunriseOrSunset,
+            sunSide = goldenSide ?: sunSide,
+            hasSunriseOrSunset = hasGolden,
             headline = "Pick ${recommended.label} (${recommended.seatHint})",
             details = "$sunPhrase$homePhrase",
         )
@@ -324,10 +367,12 @@ object FlightEngine {
         val seen = HashSet<String>()
 
         for (p in allCandidates) {
-            if (!seen.add(p.name.lowercase())) continue
             val geo = inverseGeodesic(obsLl, LatLon(p.latitude, p.longitude))
             if (geo.distanceM < 2_000.0 || geo.distanceM > maxRange) continue
-            val elev = p.elevationM ?: 100.0
+            // Deduplicate AFTER range check so out-of-range places never shadow in-range landmarks!
+            val dedupeKey = "${p.name.trim().lowercase()}_${(p.latitude * 10).toInt()}_${(p.longitude * 10).toInt()}"
+            if (!seen.add(dedupeKey)) continue
+            val elev = p.elevationM?.takeIf { it.isFinite() } ?: 100.0
             val appElev = apparentElevationDeg(pose.altitudeM, elev, geo.distanceM)
             val relTrack = signedDeltaDegrees(pose.aircraftHeadingDeg, geo.bearingDeg)
             val side = if (relTrack < 0.0) WindowSide.LEFT else WindowSide.RIGHT

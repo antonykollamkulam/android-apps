@@ -38,23 +38,23 @@ data class SearchHit(
 )
 
 object FuzzySearch {
-    private val NON_ALNUM = Regex("[^a-z0-9 ]+")
+    private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val NON_ALNUM = Regex("[^\\p{L}\\p{Nd} ]+")
     private val MULTI_SPACE = Regex("\\s+")
 
     /** Normalize diacritics, case, and South-Indian / general vowel spelling variants. */
     fun fold(raw: String): String {
-        val norm = Normalizer.normalize(raw, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return Normalizer.normalize(raw, Normalizer.Form.NFD)
+            .replace(COMBINING_MARKS, "")
             .lowercase()
             .replace(NON_ALNUM, " ")
             .replace(MULTI_SPACE, " ")
             .trim()
-        return norm
     }
 
     /**
      * Phonetic skeleton that makes spelling variants like "Pezhathamavu" / "Pezhathumavu" /
-     * "Pazhayidam" / "Illikal" / "Illikkal" match cleanly even with typos or voice dictation!
+     * "Poonjar" / "Punjar" / "Illikal" / "Illikkal" match cleanly even with typos or voice dictation!
      */
     fun phonetic(raw: String): String {
         val f = fold(raw).replace(" ", "")
@@ -63,11 +63,6 @@ object FuzzySearch {
         var i = 0
         while (i < f.length) {
             val c = f[i]
-            // Collapse doubled consonants/vowels (e.g. ll -> l, kk -> k, tt -> t)
-            if (sb.isNotEmpty() && sb.last() == c) {
-                i++
-                continue
-            }
             // Collapse common transliteration digraphs (zh/th/ph/kh/bh/dh/gh)
             val mapped = when {
                 c == 'h' && sb.isNotEmpty() && sb.last() in "zptkbgdc" -> null
@@ -76,7 +71,10 @@ object FuzzySearch {
                 c == 'w' -> 'v'
                 else -> c
             }
-            if (mapped != null) sb.append(mapped)
+            // Collapse doubled consonants/vowels AFTER mapping (so oo/ee/uu/ll/kk all collapse!)
+            if (mapped != null && (sb.isEmpty() || sb.last() != mapped)) {
+                sb.append(mapped)
+            }
             i++
         }
         return sb.toString()
@@ -113,48 +111,59 @@ object FuzzySearch {
         observer: LatLon?,
         limit: Int = 40,
     ): List<SearchHit> {
-        val qFold = fold(query)
-        val qPhon = phonetic(query)
+        val rawTrimmed = query.trim()
+        val qFold = fold(rawTrimmed)
+        val qPhon = phonetic(rawTrimmed)
         val results = ArrayList<SearchHit>()
 
         for (place in places) {
             val geo = observer?.let { inverseGeodesic(it, LatLon(place.latitude, place.longitude)) }
-            val distM = geo?.distanceM
-            val bearing = geo?.bearingDeg
+            val distM = geo?.distanceM?.takeIf { it.isFinite() }
+            val bearing = geo?.bearingDeg?.takeIf { it.isFinite() }
+            val safeElev = place.elevationM?.takeIf { it.isFinite() } ?: 0.0
 
-            if (qFold.isEmpty()) {
+            if (rawTrimmed.isEmpty()) {
                 val baseScore = when {
                     place.isHome -> 1000.0
                     place.isFavorite -> 700.0
                     place.kind == PlaceKind.PIN -> 550.0
-                    place.kind == PlaceKind.PEAK -> 300.0 + (place.elevationM ?: 0.0) * 0.05
+                    place.kind == PlaceKind.PEAK -> 300.0 + safeElev * 0.05
                     else -> 200.0
                 } - ((distM ?: 50_000.0) / 1000.0) * 1.5
                 results += SearchHit(place, baseScore, distM, bearing)
                 continue
             }
+            if (qFold.isEmpty()) continue
 
             val nameFold = fold(place.name)
             val subFold = fold(place.subtitle)
             val namePhon = phonetic(place.name)
+            val nameWords = nameFold.split(' ')
             var matchScore = 0.0
 
             when {
                 nameFold == qFold -> matchScore = 100.0
                 nameFold.startsWith(qFold) -> matchScore = 88.0
-                nameFold.split(' ').any { it.startsWith(qFold) } -> matchScore = 76.0
+                nameWords.any { it.startsWith(qFold) } -> matchScore = 76.0
                 nameFold.contains(qFold) -> matchScore = 64.0
                 qPhon.length >= 3 && namePhon.startsWith(qPhon) -> matchScore = 72.0
                 qPhon.length >= 3 && namePhon.contains(qPhon) -> matchScore = 58.0
                 subFold.contains(qFold) -> matchScore = 44.0
                 qFold.length >= 4 -> {
                     val prefixLen = min(nameFold.length, qFold.length + 1)
-                    val d1 = editDistance(qFold, nameFold.substring(0, prefixLen), maxLimit = 2)
-                    val d2 = if (qPhon.length >= 3) {
+                    var best = editDistance(qFold, nameFold.substring(0, prefixLen), maxLimit = 2)
+                    if (best > 1) {
+                        for (w in nameWords) {
+                            if (w.length >= 3) {
+                                val wl = min(w.length, qFold.length + 1)
+                                best = min(best, editDistance(qFold, w.substring(0, wl), maxLimit = 2))
+                            }
+                        }
+                    }
+                    if (best > 1 && qPhon.length >= 3) {
                         val pLen = min(namePhon.length, qPhon.length + 1)
-                        editDistance(qPhon, namePhon.substring(0, pLen), maxLimit = 2)
-                    } else 3
-                    val best = min(d1, d2)
+                        best = min(best, editDistance(qPhon, namePhon.substring(0, pLen), maxLimit = 2))
+                    }
                     if (best <= 2) matchScore = 50.0 - best * 12.0
                 }
             }

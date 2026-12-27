@@ -73,6 +73,8 @@ fun CompassTape(
     moonAzimuthDeg: Double?,
     onClickStatus: () -> Unit,
     compact: Boolean = false,
+    useMagneticNorth: Boolean = false,
+    declinationDeg: Double = 0.0,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalSightlinePalette.current
@@ -82,6 +84,8 @@ fun CompassTape(
         level == AccuracyLevel.Medium -> palette.warning
         else -> palette.success
     }
+    val readoutHeading = if (useMagneticNorth) wrap360(headingDeg - declinationDeg) else wrap360(headingDeg)
+    val northTag = if (useMagneticNorth) " M" else ""
 
     Box(
         modifier = modifier
@@ -99,34 +103,35 @@ fun CompassTape(
             val spanDeg = 110.0 // degrees visible across the tape
             val pxPerDeg = w / spanDeg.toFloat()
 
-            // Center lubber needle
+            // Center lubber needle (density-scaled dp!)
             drawLine(
                 color = palette.accent,
                 start = Offset(midX, 0f),
-                end = Offset(midX, 12f),
-                strokeWidth = 3f,
+                end = Offset(midX, 11.dp.toPx()),
+                strokeWidth = 2.2.dp.toPx(),
                 cap = StrokeCap.Round,
             )
 
-            // Draw degree ticks every 5°
+            // Draw degree ticks every 5° (strictly True North matching world bearings!)
             val base = (headingDeg / 5.0).roundToInt() * 5
+            val edgeMargin = 4.dp.toPx()
             for (step in -60..60 step 5) {
                 val deg = wrap360((base + step).toDouble())
                 val delta = signedDeltaDegrees(headingDeg, deg)
                 val x = midX + (delta * pxPerDeg).toFloat()
-                if (x < 6f || x > w - 6f) continue
+                if (x < edgeMargin || x > w - edgeMargin) continue
                 val isMajor = deg.roundToInt() % 30 == 0
                 val isCardinal = deg.roundToInt() % 90 == 0
                 val tickH = when {
-                    isCardinal -> 11f
-                    isMajor -> 8f
-                    else -> 4f
+                    isCardinal -> 10.dp.toPx()
+                    isMajor -> 7.dp.toPx()
+                    else -> 4.dp.toPx()
                 }
                 drawLine(
                     color = if (isCardinal) palette.textPrimary else palette.textTertiary.copy(alpha = 0.65f),
                     start = Offset(x, 0f),
                     end = Offset(x, tickH),
-                    strokeWidth = if (isCardinal) 2.2f else 1.2f,
+                    strokeWidth = if (isCardinal) 1.6.dp.toPx() else 1.dp.toPx(),
                 )
             }
 
@@ -135,7 +140,7 @@ fun CompassTape(
                 val d = signedDeltaDegrees(headingDeg, az)
                 if (abs(d) <= spanDeg * 0.5) {
                     val x = midX + (d * pxPerDeg).toFloat()
-                    drawCircle(palette.sunGold, 5.5f, Offset(x, 14f))
+                    drawCircle(palette.sunGold, 3.6.dp.toPx(), Offset(x, 12.dp.toPx()))
                 }
             }
 
@@ -144,7 +149,7 @@ fun CompassTape(
                 val d = signedDeltaDegrees(headingDeg, az)
                 if (abs(d) <= spanDeg * 0.5) {
                     val x = midX + (d * pxPerDeg).toFloat()
-                    drawCircle(palette.moonSilver, 4.5f, Offset(x, 14f))
+                    drawCircle(palette.moonSilver, 3.dp.toPx(), Offset(x, 12.dp.toPx()))
                 }
             }
 
@@ -153,18 +158,19 @@ fun CompassTape(
                 val d = signedDeltaDegrees(headingDeg, az)
                 if (abs(d) <= spanDeg * 0.5) {
                     val x = midX + (d * pxPerDeg).toFloat()
-                    drawCircle(palette.success, 5f, Offset(x, 8f))
+                    drawCircle(palette.success, 3.4.dp.toPx(), Offset(x, 8.dp.toPx()))
                 }
             }
 
             // Active Target triangle marker on tape
             targetBearingDeg?.let { az ->
                 val d = signedDeltaDegrees(headingDeg, az)
-                val x = (midX + (d * pxPerDeg).toFloat()).coerceIn(10f, w - 10f)
+                val x = (midX + (d * pxPerDeg).toFloat()).coerceIn(6.dp.toPx(), w - 6.dp.toPx())
+                val triW = 4.5.dp.toPx()
                 val tri = Path().apply {
-                    moveTo(x, 15f)
-                    lineTo(x - 6f, 3f)
-                    lineTo(x + 6f, 3f)
+                    moveTo(x, 12.dp.toPx())
+                    lineTo(x - triW, 2.dp.toPx())
+                    lineTo(x + triW, 2.dp.toPx())
                     close()
                 }
                 drawPath(tri, palette.accent)
@@ -173,7 +179,7 @@ fun CompassTape(
 
         // Bottom text row inside tape
         Row(
-            modifier = Modifier.fillMaxSize().padding(top = 18.dp),
+            modifier = Modifier.fillMaxSize().padding(top = if (compact) 14.dp else 18.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -185,9 +191,9 @@ fun CompassTape(
             )
 
             Text(
-                text = "${wrap360(headingDeg).roundToInt() % 360}° ${cardinal(headingDeg)}",
+                text = "${readoutHeading.roundToInt() % 360}° ${cardinal(readoutHeading)}$northTag",
                 color = palette.textPrimary,
-                fontSize = 17.sp,
+                fontSize = if (compact) 15.sp else 17.sp,
                 fontWeight = FontWeight.Bold,
             )
 
@@ -243,8 +249,8 @@ fun ViewshedMiniRadar(
             val c = Offset(size.width / 2f, size.height / 2f)
 
             // Concentric range circles
-            drawCircle(palette.border, r, c, style = Stroke(1f))
-            drawCircle(palette.border, r * 0.55f, c, style = Stroke(0.8f))
+            drawCircle(palette.border, r, c, style = Stroke(1.dp.toPx()))
+            drawCircle(palette.border, r * 0.55f, c, style = Stroke(0.8.dp.toPx()))
 
             // 360° horizon visibility envelope (normalized up to 50 km)
             if (panorama != null && panorama.hasTerrain) {
@@ -262,7 +268,7 @@ fun ViewshedMiniRadar(
                 }
                 poly.close()
                 drawPath(poly, palette.success.copy(alpha = 0.16f))
-                drawPath(poly, palette.success.copy(alpha = 0.55f), style = Stroke(1.1f))
+                drawPath(poly, palette.success.copy(alpha = 0.55f), style = Stroke(1.dp.toPx()))
             }
 
             // Camera FOV wedge pointing straight UP
@@ -277,7 +283,7 @@ fun ViewshedMiniRadar(
             }
             drawPath(fovPath, palette.accent.copy(alpha = 0.28f))
 
-            // Surrounding peaks & pins
+            // Surrounding peaks & pins (density-scaled dp radii!)
             landmarks.take(30).forEach { lm ->
                 val relRad = Math.toRadians(signedDeltaDegrees(headingDeg, lm.bearingDeg) - 90.0)
                 val distFrac = (lm.distanceM / 45_000.0).coerceIn(0.12, 0.94).toFloat()
@@ -288,7 +294,7 @@ fun ViewshedMiniRadar(
                     lm.isVisible -> palette.textPrimary.copy(alpha = 0.85f)
                     else -> palette.textTertiary.copy(alpha = 0.4f)
                 }
-                drawCircle(col, if (lm.place.isHome) 3.6f else 2f, Offset(px, py))
+                drawCircle(col, if (lm.place.isHome) 2.6.dp.toPx() else 1.5.dp.toPx(), Offset(px, py))
             }
 
             // Active target direction ray
@@ -296,20 +302,20 @@ fun ViewshedMiniRadar(
                 val relRad = Math.toRadians(signedDeltaDegrees(headingDeg, tb) - 90.0)
                 val tx = c.x + (cos(relRad) * r * 0.95f).toFloat()
                 val ty = c.y + (sin(relRad) * r * 0.95f).toFloat()
-                drawLine(palette.accentBright, c, Offset(tx, ty), strokeWidth = 2.2f, cap = StrokeCap.Round)
-                drawCircle(palette.accentBright, 3.8f, Offset(tx, ty))
+                drawLine(palette.accentBright, c, Offset(tx, ty), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(palette.accentBright, 2.8.dp.toPx(), Offset(tx, ty))
             }
 
             // North indicator on rim
             val nRad = Math.toRadians(signedDeltaDegrees(headingDeg, 0.0) - 90.0)
             drawCircle(
                 palette.danger,
-                3f,
+                2.2.dp.toPx(),
                 Offset(c.x + (cos(nRad) * r * 0.92f).toFloat(), c.y + (sin(nRad) * r * 0.92f).toFloat()),
             )
 
             // Observer center dot
-            drawCircle(Color.White, 3.2f, c)
+            drawCircle(Color.White, 2.4.dp.toPx(), c)
         }
     }
 }

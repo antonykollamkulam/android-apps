@@ -78,15 +78,25 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import app.sightline.core.geo.LatLon
+import app.sightline.core.geo.formatLatLon
+import app.sightline.core.geo.inverseGeodesic
+import kotlin.math.abs
+
 @Composable
 fun ActiveSheetOverlay(state: UiState, vm: SightlineViewModel) {
     if (state.sheet == Sheet.None) return
     val palette = LocalSightlinePalette.current
+    val dismissInteraction = remember { MutableInteractionSource() }
+    val bodyInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.45f))
-            .clickable { vm.closeSheet() },
+            .clickable(interactionSource = dismissInteraction, indication = null) { vm.closeSheet() },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
@@ -95,8 +105,9 @@ fun ActiveSheetOverlay(state: UiState, vm: SightlineViewModel) {
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(palette.surfaceSolid)
                 .border(1.dp, palette.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .clickable(enabled = false) {}
+                .clickable(interactionSource = bodyInteraction, indication = null) {}
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             when (state.sheet) {
@@ -288,8 +299,8 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
             }
 
             // Online Nominatim / Coordinate results
-            if (state.onlineResults.isNotEmpty()) {
-                item {
+            if (state.isSearchingOnline || state.onlineResults.isNotEmpty()) {
+                item(key = "online-hdr") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("ONLINE / COORDINATES", color = palette.accentBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (state.isSearchingOnline) {
@@ -298,11 +309,15 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
                         }
                     }
                 }
-                items(state.onlineResults) { p ->
+                items(
+                    items = state.onlineResults,
+                    key = { p -> "online-${p.id}-${p.latitude}-${p.longitude}" },
+                ) { p ->
+                    val geo = inverseGeodesic(state.observer.latLon, LatLon(p.latitude, p.longitude))
                     PlaceResultRow(
                         place = p,
-                        distanceM = null,
-                        bearingDeg = null,
+                        distanceM = geo.distanceM,
+                        bearingDeg = geo.bearingDeg,
                         imperial = state.settings.useImperial,
                         onSelect = { vm.selectTarget(p) },
                         onTeleport = { vm.teleportTo(p.name, p.latitude, p.longitude) },
@@ -311,7 +326,7 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
             }
 
             // Offline + Pins results
-            item {
+            item(key = "offline-hdr") {
                 Text(
                     text = "OFFLINE PACK & PINS (${state.searchResults.size})",
                     color = palette.textTertiary,
@@ -319,7 +334,10 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
                     fontWeight = FontWeight.Bold,
                 )
             }
-            items(state.searchResults, key = { it.place.id }) { hit ->
+            items(
+                items = state.searchResults,
+                key = { hit -> "${hit.place.id}_${hit.place.latitude}_${hit.place.longitude}" },
+            ) { hit ->
                 PlaceResultRow(
                     place = hit.place,
                     distanceM = hit.distanceM,
@@ -331,7 +349,7 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
             }
 
             // Quick Actions Footer inside list
-            item {
+            item(key = "quick-actions") {
                 Spacer(Modifier.height(6.dp))
                 Column(
                     modifier = Modifier
@@ -340,7 +358,7 @@ private fun SearchSheetContent(state: UiState, vm: SightlineViewModel) {
                         .background(palette.surfaceChip)
                         .border(1.dp, palette.border, RoundedCornerShape(16.dp))
                 ) {
-                    QuickActionItem(Icons.Outlined.Home, palette.success, "Set where I'm standing as Home", String.format("%.4f°N, %.4f°E", state.observer.latitude, state.observer.longitude)) {
+                    QuickActionItem(Icons.Outlined.Home, palette.success, "Set where I'm standing as Home", formatLatLon(state.observer.latitude, state.observer.longitude, 4)) {
                         saveAsHome = true; pinName = ""; showSaveDialog = true
                     }
                     QuickActionItem(Icons.Outlined.MyLocation, palette.accentBright, "Save where I'm standing as Pin", "Keep this viewpoint for later") {
@@ -483,46 +501,57 @@ private fun MeasureSheetContent(state: UiState, vm: SightlineViewModel) {
         Spacer(Modifier.height(12.dp))
         ElevationProfileChart(
             profile = hit.profile,
-            isHidden = false,
-            occluderDistanceM = null,
+            isHidden = m.isHidden,
+            occluderDistanceM = m.occluderDistanceM,
             imperial = imp,
         )
 
         Spacer(Modifier.height(12.dp))
+        val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    vm.savePin(m.title, m.subtitle, hit.point.latitude, hit.point.longitude, hit.point.elevationM, PlaceKind.PIN)
+                    vm.savePin(
+                        name = m.title,
+                        subtitle = m.subtitle,
+                        lat = hit.point.latitude,
+                        lon = hit.point.longitude,
+                        elevationM = hit.point.elevationM,
+                        kind = m.snappedPlace?.kind ?: PlaceKind.PIN,
+                    )
                     vm.clearMeasure()
                 },
                 modifier = Modifier.weight(1f),
+                contentPadding = compactPadding,
                 colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
             ) {
-                Text("Save Pin", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Save Pin", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
             }
             OutlinedButton(
                 onClick = {
                     vm.selectTarget(
-                        IndexedPlace(
+                        m.snappedPlace ?: IndexedPlace(
                             id = "spot-${System.currentTimeMillis()}",
                             name = m.title,
                             subtitle = m.subtitle,
                             latitude = hit.point.latitude,
                             longitude = hit.point.longitude,
                             elevationM = hit.point.elevationM,
-                            kind = m.snappedPlace?.kind ?: PlaceKind.PIN,
+                            kind = PlaceKind.PIN,
                         )
                     )
                 },
                 modifier = Modifier.weight(1f),
+                contentPadding = compactPadding,
             ) {
-                Text("Set Target", color = palette.textPrimary)
+                Text("Set Target", color = palette.textPrimary, fontSize = 12.5.sp, maxLines = 1)
             }
             OutlinedButton(
                 onClick = { vm.teleportTo(m.title, hit.point.latitude, hit.point.longitude) },
-                modifier = Modifier.weight(0.9f),
+                modifier = Modifier.weight(0.95f),
+                contentPadding = compactPadding,
             ) {
-                Text("Fly Here", color = palette.success)
+                Text("Fly Here", color = palette.success, fontSize = 12.5.sp, maxLines = 1)
             }
         }
 
@@ -532,7 +561,11 @@ private fun MeasureSheetContent(state: UiState, vm: SightlineViewModel) {
                 text = "Distance uncertainty ±${formatDistance(hit.distanceUncertaintyM, imp)} · ${state.observer.demSource}",
                 color = palette.textTertiary,
                 fontSize = 11.sp,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "Google Maps",
                 color = palette.accentBright,
@@ -540,7 +573,9 @@ private fun MeasureSheetContent(state: UiState, vm: SightlineViewModel) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable {
                     val uri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${hit.point.latitude},${hit.point.longitude}")
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure { vm.showBanner("No maps or browser app installed") }
                 },
             )
         }
@@ -579,7 +614,10 @@ private fun VisiblePeaksSheetContent(state: UiState, vm: SightlineViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(filtered.take(80), key = { it.place.id }) { lm ->
+            items(
+                items = filtered.take(80),
+                key = { lm -> "${lm.place.id}_${lm.place.latitude}_${lm.place.longitude}" },
+            ) { lm ->
                 PlaceResultRow(
                     place = lm.place,
                     distanceM = lm.distanceM,
@@ -660,7 +698,13 @@ private fun SunMoonSheetContent(state: UiState, vm: SightlineViewModel) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Scrub Time of Day (${state.timeOffsetMinutes / 60}h ${state.timeOffsetMinutes % 60}m offset)", color = palette.textSecondary, fontSize = 12.sp)
+        val mOff = state.timeOffsetMinutes
+        val offsetText = if (mOff == 0) "now" else {
+            val sign = if (mOff < 0) "-" else "+"
+            val am = abs(mOff)
+            "$sign${am / 60}h ${am % 60}m offset"
+        }
+        Text("Scrub Time of Day ($offsetText)", color = palette.textSecondary, fontSize = 12.sp)
         Slider(
             value = state.timeOffsetMinutes.toFloat(),
             onValueChange = { vm.setCelestialTimeOffset(it.roundToInt(), state.dateOffsetDays) },
@@ -850,9 +894,9 @@ private fun LayersAndFlySheetContent(state: UiState, vm: SightlineViewModel) {
             fontWeight = FontWeight.SemiBold,
         )
         Slider(
-            value = state.observer.altitudeBoostM.toFloat(),
+            value = state.observer.altitudeBoostM.toFloat().coerceIn(0f, 4000f),
             onValueChange = { v -> vm.setAltitudeBoost(v.toDouble()) },
-            valueRange = 0f..2000f,
+            valueRange = 0f..4000f,
             colors = SliderDefaults.colors(thumbColor = palette.success, activeTrackColor = palette.success),
         )
 
@@ -886,23 +930,23 @@ private fun LayersAndFlySheetContent(state: UiState, vm: SightlineViewModel) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = {
-                    val file = vm.exportPanoramaSvgFile()
-                    if (file != null) SnapshotExporter.shareFile(context, file, "image/svg+xml", "Export 360° SVG Panorama")
-                },
+                onClick = { vm.exportAndSharePanoramaSvg(context) },
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Outlined.Share, null, modifier = Modifier.size(16.dp), tint = palette.accentBright)
                 Spacer(Modifier.width(6.dp))
-                Text("Export 360° SVG", color = palette.textPrimary, fontSize = 12.sp)
+                Text("Export 360° SVG", color = palette.textPrimary, fontSize = 12.sp, maxLines = 1)
             }
             if (state.observer.isTeleported || state.observer.altitudeBoostM > 0.0) {
                 Button(
-                    onClick = vm::returnToGpsLocation,
+                    onClick = {
+                        vm.returnToGpsLocation()
+                        vm.closeSheet()
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.warning),
                 ) {
-                    Text("Reset to GPS", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Reset to GPS", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -935,7 +979,7 @@ private fun SensorHealthSheetContent(state: UiState, vm: SightlineViewModel) {
         SheetHeader("Sensor & Terrain Health", "Live accuracy diagnostics", vm::closeSheet)
         Spacer(Modifier.height(12.dp))
 
-        DiagRow("Position", String.format("%.5f°N, %.5f°E", obs.latitude, obs.longitude))
+        DiagRow("Position", formatLatLon(obs.latitude, obs.longitude, 5))
         DiagRow("GPS Accuracy", obs.gpsAccuracyM?.let { "±${it.roundToInt()} m" } ?: "Waiting / Virtual")
         DiagRow("Ground Elevation", "${formatMeters(obs.groundM, state.settings.useImperial)} (${obs.altitudeSource})")
         DiagRow("EGM96 Geoid Offset", String.format("%+.1f m (auto-corrected)", obs.geoidOffsetM))

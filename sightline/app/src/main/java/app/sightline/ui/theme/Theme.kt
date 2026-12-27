@@ -2,6 +2,7 @@ package app.sightline.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -144,15 +145,29 @@ fun SightlineTheme(
     content: @Composable () -> Unit,
 ) {
     val palette = paletteFor(displayMode)
-    val colorScheme = darkColorScheme(
-        primary = palette.accent,
-        secondary = palette.accentBright,
-        background = palette.surfaceSolid,
-        surface = palette.surfaceSolid,
-        onPrimary = Color.White,
-        onBackground = palette.textPrimary,
-        onSurface = palette.textPrimary,
-    )
+    val colorScheme = if (palette.isLightContrast) {
+        lightColorScheme(
+            primary = palette.accent,
+            secondary = palette.accentBright,
+            background = palette.surfaceSolid,
+            surface = palette.surfaceSolid,
+            onPrimary = Color.White,
+            onBackground = palette.textPrimary,
+            onSurface = palette.textPrimary,
+            outline = palette.border,
+        )
+    } else {
+        darkColorScheme(
+            primary = palette.accent,
+            secondary = palette.accentBright,
+            background = palette.surfaceSolid,
+            surface = palette.surfaceSolid,
+            onPrimary = Color.White,
+            onBackground = palette.textPrimary,
+            onSurface = palette.textPrimary,
+            outline = palette.border,
+        )
+    }
     CompositionLocalProvider(LocalSightlinePalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,

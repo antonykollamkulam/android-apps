@@ -37,7 +37,13 @@ import app.sightline.core.geo.apparentElevationDeg
 import app.sightline.core.geo.basisFromPose
 import app.sightline.core.geo.directGeodesic
 import app.sightline.core.geo.formatDistance
+import app.sightline.core.geo.formatLatLon
 import app.sightline.core.geo.inverseGeodesic
+import app.sightline.core.geo.projectDirection
+import android.graphics.Matrix
+import kotlinx.coroutines.flow.updateAndGet
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import app.sightline.core.geo.raycastTerrain
 import app.sightline.core.geo.sample3dSightline
 import app.sightline.core.geo.screenHorizontalFovDeg
@@ -183,6 +189,8 @@ data class MeasureFix(
     val snappedPlace: IndexedPlace?,
     val title: String,
     val subtitle: String,
+    val isHidden: Boolean = false,
+    val occluderDistanceM: Double? = null,
 )
 
 data class PhotoIdState(
@@ -271,25 +279,30 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     private val _state = MutableStateFlow(UiState(settings = settingsStore.load()))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    @Volatile
-    private var demSet: DemSet = DemSet()
-
-    @Volatile
-    private var catalogPlaces: List<IndexedPlace> = emptyList()
+    @Volatile private var demSet: DemSet = DemSet()
+    @Volatile private var demReady: Boolean = false
+    @Volatile private var catalogPlaces: List<IndexedPlace> = emptyList()
 
     private var lastGpsLocation: LocationSample? = null
     private var baroRefHpa: Float? = null
     private var baroRefGroundM: Double? = null
+    private var baroRefLatLon: LatLon? = null
     private var lastPanoramaCenter: LatLonHeight? = null
     private var lastAutoGlobalFetchCenter: LatLon? = null
 
     private var basePortraitFovDeg: Double = 52.0
     private var cameraFovProvided: Boolean = false
+    private var lastMeasuredCameraFovDeg: Double? = null
 
     private var panoramaJob: Job? = null
     private var searchJob: Job? = null
     private var losJob: Job? = null
     private var bannerJob: Job? = null
+    private var celestialJob: Job? = null
+    private var flightCalcJob: Job? = null
+    private var lastSeatAdviceKey: String = ""
+    private val autoSummitHandledIds = ConcurrentHashMap.newKeySet<Long>()
+    @Volatile var pendingInstallAfterPermission: Boolean = false
 
     private val orientationController = OrientationController(appCtx) { sample ->
         onOrientationSample(sample)
@@ -297,6 +310,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val locationController = LocationController(appCtx) { sample ->
         onLocationSample(sample)
+    }
+
+    private fun tapHaptic() {
+        if (_state.value.settings.hapticsEnabled) haptics.tap()
     }
 
     init {
@@ -332,6 +349,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             network.hydrateCachedTerrariumTiles(demSet)
 
             catalogPlaces = catalogLoader.loadBundled(demSet)
+            demReady = true
             _state.update { it.copy(catalogCount = catalogPlaces.size) }
 
             // Seed Pezhathamavu Home pin only if user has no pins yet (first launch!)
@@ -351,9 +369,23 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            // Initialize viewpoint in live GPS mode (not teleported!) until real GPS fix arrives
-            val obs = _state.value.observer
-            applyObserverCoordinates(obs.latitude, obs.longitude, null, teleportName = null, forcePanorama = true)
+            // Re-apply observer with loaded DEM while preserving any cold-start GPS, teleport, demo, or flight state!
+            val cur = _state.value
+            if (cur.flight.active) {
+                refreshFlightCalculations()
+            } else {
+                val obs = cur.observer
+                val gps = if (!obs.isTeleported && !cur.demoMode) lastGpsLocation else null
+                val lat = gps?.latitude ?: obs.latitude
+                val lon = gps?.longitude ?: obs.longitude
+                applyObserverCoordinates(
+                    lat = lat,
+                    lon = lon,
+                    gpsSample = gps,
+                    teleportName = obs.teleportName,
+                    forcePanorama = true,
+                )
+            }
 
             // Auto-check for GitHub Release updates on launch (throttled to 12 hours)
             val s = _state.value.settings
@@ -391,6 +423,12 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         orientationController.displayRotationDeg = degrees
     }
 
+    fun onLiveCameraActiveChanged(active: Boolean) {
+        if (!active) {
+            cameraFovProvided = false
+        }
+    }
+
     fun setViewport(width: Float, height: Float) {
         if (width <= 1f || height <= 1f) return
         _state.update { cur ->
@@ -399,13 +437,19 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 zoomedHorizontalFovDeg(screenHorizontalFovDeg(basePortraitFovDeg, width, height), cur.zoomRatio)
             }
-            cur.copy(viewportW = width, viewportH = height, horizontalFovDeg = fov)
+            cur.copy(
+                viewportW = width,
+                viewportH = height,
+                horizontalFovDeg = fov,
+                pose = cur.pose.copy(basis = cur.pose.basis.copy(horizontalFovDeg = fov)),
+            )
         }
     }
 
     fun onCameraFovMeasured(displayedHorizontalFovDeg: Double) {
         if (!displayedHorizontalFovDeg.isFinite() || displayedHorizontalFovDeg !in 4.0..150.0) return
         cameraFovProvided = true
+        lastMeasuredCameraFovDeg = displayedHorizontalFovDeg
         _state.update { cur ->
             cur.copy(
                 horizontalFovDeg = displayedHorizontalFovDeg,
@@ -450,11 +494,20 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         } else if (!enabling && _state.value.zoomRatio > 1.5) {
             setZoom(1.0)
         }
-        haptics.tap()
+        tapHaptic()
     }
 
     fun toggleTouchPanMode(enabled: Boolean? = null) {
-        val next = enabled ?: !_state.value.touchPanMode
+        val cur = _state.value
+        if (cur.demoMode) {
+            showBanner("Demo Mode uses Touch-Pan — tap Live to use sensors")
+            return
+        }
+        val next = enabled ?: !cur.touchPanMode
+        if (!next && !orientationController.hasCompassSensors) {
+            showBanner("No compass sensor detected — staying in Touch-Pan mode")
+            return
+        }
         _state.update { it.copy(touchPanMode = next) }
         showBanner(if (next) "Touch-Pan active — drag anywhere to look 360°" else "Live Compass AR active")
     }
@@ -483,7 +536,6 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 horizonAlignMode = true,
                 pendingAlignHeadingDelta = 0.0,
                 pendingAlignPitchDelta = 0.0,
-                settings = it.settings.copy(showRidgeWireframe = true),
             )
         }
         showBanner("Drag the mountain skyline to match the real ridges, then tap Lock!")
@@ -493,7 +545,16 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { cur ->
             val nh = (cur.pendingAlignHeadingDelta + deltaHeadingDeg).coerceIn(-45.0, 45.0)
             val np = (cur.pendingAlignPitchDelta + deltaPitchDeg).coerceIn(-18.0, 18.0)
-            cur.copy(pendingAlignHeadingDelta = nh, pendingAlignPitchDelta = np)
+            val updatedPose = if (cur.touchPanMode || cur.demoMode) {
+                val h = wrap360(cur.pose.headingDeg + deltaHeadingDeg)
+                val p = (cur.pose.pitchDeg + deltaPitchDeg).coerceIn(-85.0, 85.0)
+                cur.pose.copy(
+                    headingDeg = h,
+                    pitchDeg = p,
+                    basis = basisFromPose(CameraPose(h, p, cur.pose.rollDeg, cur.horizontalFovDeg)),
+                )
+            } else cur.pose
+            cur.copy(pendingAlignHeadingDelta = nh, pendingAlignPitchDelta = np, pose = updatedPose)
         }
     }
 
@@ -501,7 +562,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val cur = _state.value
         val newHeadingOff = signedDeltaDegrees(0.0, cur.settings.headingOffsetDeg + cur.pendingAlignHeadingDelta)
         val newPitchOff = (cur.settings.pitchOffsetDeg + cur.pendingAlignPitchDelta).coerceIn(-20.0, 20.0)
-        val note = "Skyline locked (${String.format("%+.1f°", newHeadingOff)} az, ${String.format("%+.1f°", newPitchOff)} el)"
+        val note = String.format(Locale.US, "Skyline locked (%+.1f° az, %+.1f° el)", newHeadingOff, newPitchOff)
         updateSettings {
             it.copy(headingOffsetDeg = newHeadingOff, pitchOffsetDeg = newPitchOff, calibrationNote = note)
         }
@@ -509,53 +570,58 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update {
             it.copy(horizonAlignMode = false, pendingAlignHeadingDelta = 0.0, pendingAlignPitchDelta = 0.0)
         }
-        haptics.tap()
+        tapHaptic()
         showBanner(note)
     }
 
     fun cancelHorizonAlign() {
-        _state.update {
-            it.copy(horizonAlignMode = false, pendingAlignHeadingDelta = 0.0, pendingAlignPitchDelta = 0.0)
+        _state.update { cur ->
+            val revertedPose = if (cur.touchPanMode || cur.demoMode) {
+                val h = wrap360(cur.pose.headingDeg - cur.pendingAlignHeadingDelta)
+                val p = (cur.pose.pitchDeg - cur.pendingAlignPitchDelta).coerceIn(-85.0, 85.0)
+                cur.pose.copy(
+                    headingDeg = h,
+                    pitchDeg = p,
+                    basis = basisFromPose(CameraPose(h, p, cur.pose.rollDeg, cur.horizontalFovDeg)),
+                )
+            } else cur.pose
+            cur.copy(horizonAlignMode = false, pendingAlignHeadingDelta = 0.0, pendingAlignPitchDelta = 0.0, pose = revertedPose)
         }
     }
 
     fun alignCompassWithSun() {
-        val sun = _state.value.celestial?.sunNow ?: Ephemeris.sunPosition(
-            _state.value.observer.latitude,
-            _state.value.observer.longitude,
-            effectiveCelestialMillis(),
-        )
+        // Always calibrate against REAL-TIME Sun position (never scrubbed time-travel sun!)
+        val obs = _state.value.observer
+        val sun = Ephemeris.sunPosition(obs.latitude, obs.longitude, System.currentTimeMillis())
         if (sun.elevationDeg < -3.0) {
             showBanner("The Sun is below the horizon right now — try Moon or Skyline lock!")
             return
         }
         val delta = signedDeltaDegrees(_state.value.pose.headingDeg, sun.azimuthDeg)
         val newOff = signedDeltaDegrees(0.0, _state.value.settings.headingOffsetDeg + delta)
-        val note = "Aligned with Sun (${String.format("%+.1f°", newOff)})"
+        val note = String.format(Locale.US, "Aligned with Sun (%+.1f°)", newOff)
         updateSettings { it.copy(headingOffsetDeg = newOff, calibrationNote = note) }
         orientationController.setCalibrationOffsets(newOff, _state.value.settings.pitchOffsetDeg)
         _state.update { it.copy(sheet = Sheet.None) }
-        haptics.tap()
+        tapHaptic()
         showBanner("Compass locked to Sun!")
     }
 
     fun alignCompassWithMoon() {
-        val moon = _state.value.celestial?.moonNow ?: Ephemeris.moonPosition(
-            _state.value.observer.latitude,
-            _state.value.observer.longitude,
-            effectiveCelestialMillis(),
-        )
+        // Always calibrate against REAL-TIME Moon position!
+        val obs = _state.value.observer
+        val moon = Ephemeris.moonPosition(obs.latitude, obs.longitude, System.currentTimeMillis())
         if (moon.elevationDeg < -2.0) {
             showBanner("The Moon is below the horizon right now.")
             return
         }
         val delta = signedDeltaDegrees(_state.value.pose.headingDeg, moon.azimuthDeg)
         val newOff = signedDeltaDegrees(0.0, _state.value.settings.headingOffsetDeg + delta)
-        val note = "Aligned with Moon (${String.format("%+.1f°", newOff)})"
+        val note = String.format(Locale.US, "Aligned with Moon (%+.1f°)", newOff)
         updateSettings { it.copy(headingOffsetDeg = newOff, calibrationNote = note) }
         orientationController.setCalibrationOffsets(newOff, _state.value.settings.pitchOffsetDeg)
         _state.update { it.copy(sheet = Sheet.None) }
-        haptics.tap()
+        tapHaptic()
         showBanner("Compass locked to Moon!")
     }
 
@@ -563,11 +629,11 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val geo = inverseGeodesic(_state.value.observer.latLon, LatLon(place.latitude, place.longitude))
         val delta = signedDeltaDegrees(_state.value.pose.headingDeg, geo.bearingDeg)
         val newOff = signedDeltaDegrees(0.0, _state.value.settings.headingOffsetDeg + delta)
-        val note = "Aligned with ${place.name} (${String.format("%+.1f°", newOff)})"
+        val note = String.format(Locale.US, "Aligned with %s (%+.1f°)", place.name, newOff)
         updateSettings { it.copy(headingOffsetDeg = newOff, calibrationNote = note) }
         orientationController.setCalibrationOffsets(newOff, _state.value.settings.pitchOffsetDeg)
         _state.update { it.copy(sheet = Sheet.None) }
-        haptics.tap()
+        tapHaptic()
         showBanner("Compass locked to ${place.name}!")
     }
 
@@ -582,7 +648,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setGyroHold(enabled: Boolean) {
         if (enabled && !orientationController.hasGyroscope) {
-            showBanner("This device does not have a hardware gyroscope.")
+            showBanner("This device does not support 3D Gyro Hold.")
             return
         }
         orientationController.setGyroHold(enabled)
@@ -595,15 +661,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         if (cur.demoMode || cur.touchPanMode) return
 
         val fov = cur.horizontalFovDeg
+        val adjustedHeading = wrap360(sample.headingDeg + if (cur.horizonAlignMode) cur.pendingAlignHeadingDelta else 0.0)
+        val adjustedPitch = (sample.pitchDeg + if (cur.horizonAlignMode) cur.pendingAlignPitchDelta else 0.0).coerceIn(-89.0, 89.0)
         val adjustedBasis = if (cur.horizonAlignMode && (abs(cur.pendingAlignHeadingDelta) > 0.01 || abs(cur.pendingAlignPitchDelta) > 0.01)) {
-            basisFromPose(
-                CameraPose(
-                    headingDeg = wrap360(sample.headingDeg + cur.pendingAlignHeadingDelta),
-                    pitchDeg = (sample.pitchDeg + cur.pendingAlignPitchDelta).coerceIn(-89.0, 89.0),
-                    rollDeg = sample.rollDeg,
-                    horizontalFovDeg = fov,
-                )
-            )
+            basisFromPose(CameraPose(adjustedHeading, adjustedPitch, sample.rollDeg, fov))
         } else {
             sample.basis.copy(horizontalFovDeg = fov)
         }
@@ -615,17 +676,13 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             else -> AccuracyLevel.High
         }
 
-        val displayHeading = if (cur.settings.useMagneticNorth) {
-            wrap360(sample.headingDeg - cur.observer.declinationDeg)
-        } else {
-            sample.headingDeg
-        }
-
+        // Always keep pose.headingDeg in True North so AR math, CompassTape ticks, turnGuidance,
+        // and calibration stay 100% consistent! Magnetic North offset is applied only at display readout.
         _state.update {
             it.copy(
                 pose = PoseFix(
-                    headingDeg = wrap360(displayHeading + if (it.horizonAlignMode) it.pendingAlignHeadingDelta else 0.0),
-                    pitchDeg = sample.pitchDeg + if (it.horizonAlignMode) it.pendingAlignPitchDelta else 0.0,
+                    headingDeg = adjustedHeading,
+                    pitchDeg = adjustedPitch,
                     rollDeg = sample.rollDeg,
                     basis = adjustedBasis,
                     accuracyDeg = acc,
@@ -639,13 +696,14 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
 
-        // Haptic homing when actively guiding to a target
+        // Pitch- and azimuth-aware haptic homing when actively guiding to a target
         val target = cur.target
         if (target != null && cur.settings.hapticsEnabled && cur.route == Route.Camera && cur.sheet == Sheet.None) {
             val geo = inverseGeodesic(cur.observer.latLon, LatLon(target.place.latitude, target.place.longitude))
-            val delta = signedDeltaDegrees(sample.headingDeg, geo.bearingDeg)
-            val onScreen = abs(delta) < fov * 0.45
-            haptics.updateGuidance(delta, onScreen)
+            val appEl = apparentElevationDeg(cur.observer.effectiveEyeM, target.elevationM, geo.distanceM)
+            val hit = projectDirection(geo.bearingDeg, appEl, adjustedBasis, cur.viewportW, cur.viewportH, geo.distanceM)
+            val delta = signedDeltaDegrees(adjustedHeading, geo.bearingDeg)
+            haptics.updateGuidance(delta, hit.onScreen)
         }
     }
 
@@ -682,9 +740,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             val pins = _state.value.pins
             for (pin in pins) {
-                if (!pin.visited && pin.kind == PlaceKind.PEAK.name) {
+                if (!pin.visited && pin.kind == PlaceKind.PEAK.name && !autoSummitHandledIds.contains(pin.id)) {
                     val d = movedMeters(lat, lon, pin.latitude, pin.longitude)
                     if (d <= 90.0) {
+                        autoSummitHandledIds.add(pin.id)
                         db.pinDao().setVisited(pin.id, true, System.currentTimeMillis())
                         showBanner("Summit reached! Logged ${pin.name} in Peak Bagger!")
                     }
@@ -699,6 +758,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         gpsSample: LocationSample?,
         teleportName: String?,
         forcePanorama: Boolean,
+        resetBoost: Boolean = false,
     ) {
         val demGround = demSet.sample(lat, lon)
         val geoid = Canon.geoidUndulationM(lat, lon)
@@ -707,18 +767,30 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
 
         val (groundM, altSource) = when {
             demGround != null -> {
-                // Fuse SRTM ground with barometric relative climb if stationary/climbing
-                val baroDelta = if (baroHpa != null && baroRefHpa != null && baroRefGroundM != null && teleportName == null) {
-                    val d = barometricDeltaM(baroRefHpa!!, baroHpa)
-                    if (abs(d) < 30.0) d else 0.0
-                } else {
-                    if (baroHpa != null && teleportName == null) {
+                // Fuse relative barometric height ONLY while stationary horizontally (< 18 m, e.g. balcony/tower)
+                // and re-anchor whenever moving onto new terrain so hiking uphill is never double-counted!
+                val baroDelta = if (baroHpa != null && teleportName == null) {
+                    val refLatLon = baroRefLatLon
+                    val refHpa = baroRefHpa
+                    val movedHoriz = refLatLon?.let { movedMeters(it.latitude, it.longitude, lat, lon) } ?: Double.POSITIVE_INFINITY
+                    if (refHpa != null && movedHoriz < 18.0) {
+                        val d = barometricDeltaM(refHpa, baroHpa)
+                        if (abs(d) < 30.0) d else {
+                            baroRefHpa = baroHpa
+                            baroRefGroundM = demGround
+                            baroRefLatLon = LatLon(lat, lon)
+                            0.0
+                        }
+                    } else {
                         baroRefHpa = baroHpa
                         baroRefGroundM = demGround
+                        baroRefLatLon = LatLon(lat, lon)
+                        0.0
                     }
+                } else {
                     0.0
                 }
-                val label = if (abs(baroDelta) > 0.5) "SRTM + Baro" else "SRTM DEM"
+                val label = if (abs(baroDelta) > 0.8) "SRTM + Baro" else "SRTM DEM"
                 (demGround + baroDelta) to label
             }
             gpsMsl != null -> gpsMsl to "GPS (EGM96)"
@@ -728,7 +800,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val decl = orientationController.updateGeomagneticModel(lat, lon, groundM.toFloat())
         val demLabel = demSet.sourceLabel(lat, lon)
 
-        val prevBoost = _state.value.observer.altitudeBoostM
+        val prevBoost = if (resetBoost) 0.0 else _state.value.observer.altitudeBoostM
         val newObserver = ObserverFix(
             latitude = lat,
             longitude = lon,
@@ -746,8 +818,8 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         )
         _state.update { it.copy(observer = newObserver) }
 
-        // If outside bundled DEM and auto-fetch is enabled, automatically cache worldwide Terrarium + OSM!
-        if (!demSet.covers(lat, lon) && _state.value.settings.autoFetchGlobalDem) {
+        // Only auto-fetch worldwide Terrarium + OSM AFTER bundled Kerala DEM finished loading!
+        if (demReady && !demSet.covers(lat, lon) && _state.value.settings.autoFetchGlobalDem) {
             val lastFetch = lastAutoGlobalFetchCenter
             if (lastFetch == null || movedMeters(lastFetch.latitude, lastFetch.longitude, lat, lon) > 15_000.0) {
                 lastAutoGlobalFetchCenter = LatLon(lat, lon)
@@ -769,10 +841,11 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun recomputePanoramaAndDependents(observer: ObserverFix) {
+    private fun recomputePanoramaAndDependents(observer: ObserverFix, debounceMs: Long = 0L) {
         lastPanoramaCenter = observer.asLatLonHeight
         panoramaJob?.cancel()
         panoramaJob = viewModelScope.launch(Dispatchers.Default) {
+            if (debounceMs > 0L) delay(debounceMs)
             val pano = PanoramaEngine.compute(observer.asLatLonHeight, demSet)
             val celestial = Ephemeris.computeDaySummary(
                 observer.latitude,
@@ -789,9 +862,16 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     /** "Fly Like a Bird" vertical boost (0 m .. 4000 m above ground)! */
     fun setAltitudeBoost(boostMeters: Double) {
         val clamped = boostMeters.coerceIn(0.0, 4_000.0)
-        val updated = _state.value.observer.copy(altitudeBoostM = clamped)
-        _state.update { it.copy(observer = updated) }
-        recomputePanoramaAndDependents(updated)
+        val cur = _state.value
+        val updated = cur.observer.copy(altitudeBoostM = clamped)
+        val restoreCompass = clamped <= 1.0 && !updated.isTeleported && !cur.demoMode && orientationController.hasCompassSensors
+        _state.update {
+            it.copy(
+                observer = updated,
+                touchPanMode = if (restoreCompass) false else it.touchPanMode,
+            )
+        }
+        recomputePanoramaAndDependents(updated, debounceMs = 65L)
     }
 
     /**
@@ -805,27 +885,41 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val needed = cur.target?.los?.requiredBoostToSeeM ?: 150.0
         val targetBoost = (cur.observer.altitudeBoostM + needed + 40.0).coerceIn(40.0, 4_000.0)
         val updatedObs = cur.observer.copy(altitudeBoostM = targetBoost)
+        cameraFovProvided = false
+        val fov = screenHorizontalFovDeg(54.0, cur.viewportW, cur.viewportH)
 
         // Aim 3D viewpoint directly toward the target so the user immediately sees over the ridge!
         val t = cur.target
         if (t != null) {
             val geo = inverseGeodesic(updatedObs.latLon, LatLon(t.place.latitude, t.place.longitude))
             val appEl = apparentElevationDeg(updatedObs.effectiveEyeM, t.elevationM, geo.distanceM).coerceIn(-35.0, 35.0)
-            val fov = screenHorizontalFovDeg(54.0, cur.viewportW, cur.viewportH)
             val basis = basisFromPose(CameraPose(geo.bearingDeg, appEl, 0.0, fov))
             _state.update {
                 it.copy(
                     observer = updatedObs,
                     touchPanMode = true,
+                    zoomRatio = 1.0,
+                    telescopeMode = false,
+                    flight = it.flight.copy(active = false),
                     horizontalFovDeg = fov,
                     pose = it.pose.copy(headingDeg = geo.bearingDeg, pitchDeg = appEl, rollDeg = 0.0, basis = basis),
                 )
             }
         } else {
-            _state.update { it.copy(observer = updatedObs, touchPanMode = true) }
+            _state.update {
+                it.copy(
+                    observer = updatedObs,
+                    touchPanMode = true,
+                    zoomRatio = 1.0,
+                    telescopeMode = false,
+                    flight = it.flight.copy(active = false),
+                    horizontalFovDeg = fov,
+                    pose = it.pose.copy(basis = it.pose.basis.copy(horizontalFovDeg = fov)),
+                )
+            }
         }
         recomputePanoramaAndDependents(updatedObs)
-        haptics.tap()
+        tapHaptic()
         showBanner("Soared +${targetBoost.toInt()} m over the ridge — drag 360° or tap Live to return!")
     }
 
@@ -838,6 +932,11 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     fun teleportTo(name: String, lat: Double, lon: Double) {
         val cur = _state.value
         val teleportLl = LatLon(lat, lon)
+        if (cur.flight.active) {
+            orientationController.setCalibrationOffsets(cur.settings.headingOffsetDeg, cur.settings.pitchOffsetDeg)
+            orientationController.setGyroHold(false)
+        }
+        cameraFovProvided = false
 
         // If user teleported onto their currently selected target, clear target so "You're right here!" doesn't block the view
         val keepTarget = cur.target?.takeIf {
@@ -864,6 +963,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 sheet = Sheet.None,
                 demoMode = false,
                 touchPanMode = true,
+                zoomRatio = 1.0,
+                telescopeMode = false,
+                gyroHold = false,
+                flight = it.flight.copy(active = false, nightFlightAntiGlare = false),
                 target = keepTarget,
                 horizontalFovDeg = fov,
                 pose = it.pose.copy(
@@ -874,24 +977,39 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 ),
             )
         }
-        applyObserverCoordinates(lat, lon, null, teleportName = name, forcePanorama = true)
-        showBanner("Standing at $name · Drag 360° or tap Compass to look around!")
+        applyObserverCoordinates(lat, lon, null, teleportName = name, forcePanorama = true, resetBoost = true)
+        showBanner("Standing at $name · Drag 360° or tap Gyro to look around!")
     }
 
     fun returnToGpsLocation() {
+        val cur = _state.value
         val gps = lastGpsLocation
+        val wasFlightNight = cur.flight.nightFlightAntiGlare
+        // Always restore saved user compass calibration offsets (in case exiting Flight Mode!)
+        orientationController.setCalibrationOffsets(cur.settings.headingOffsetDeg, cur.settings.pitchOffsetDeg)
+        orientationController.setGyroHold(false)
+        val restoredFov = lastMeasuredCameraFovDeg ?: screenHorizontalFovDeg(basePortraitFovDeg, cur.viewportW, cur.viewportH)
         _state.update {
             it.copy(
                 demoMode = false,
                 touchPanMode = !orientationController.hasCompassSensors,
                 showCamera = it.hasCameraPermission,
+                zoomRatio = 1.0,
+                telescopeMode = false,
+                gyroHold = false,
+                flight = it.flight.copy(active = false, nightFlightAntiGlare = false),
+                horizontalFovDeg = restoredFov,
+                pose = it.pose.copy(basis = it.pose.basis.copy(horizontalFovDeg = restoredFov)),
                 observer = it.observer.copy(altitudeBoostM = 0.0, isTeleported = false, teleportName = null),
             )
         }
+        if (wasFlightNight) {
+            updateSettings { it.copy(displayMode = DisplayMode.STANDARD) }
+        }
         if (gps != null) {
-            applyObserverCoordinates(gps.latitude, gps.longitude, gps, teleportName = null, forcePanorama = true)
+            applyObserverCoordinates(gps.latitude, gps.longitude, gps, teleportName = null, forcePanorama = true, resetBoost = true)
         } else {
-            applyObserverCoordinates(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, null, teleportName = null, forcePanorama = true)
+            applyObserverCoordinates(Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, null, teleportName = null, forcePanorama = true, resetBoost = true)
         }
         showBanner("Back to live GPS camera")
     }
@@ -900,8 +1018,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     fun aimAtHome() {
         val home = _state.value.homePin
         if (home != null) {
-            val place = home.toIndexedPlace()
-            selectTarget(place)
+            selectTarget(home.toIndexedPlace())
         } else {
             val fallback = IndexedPlace(
                 id = "canon-home",
@@ -918,7 +1035,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun selectPin(pin: PinEntity) = selectTarget(pin.toIndexedPlace())
+
     fun selectTarget(place: IndexedPlace) {
+        haptics.reset()
         _state.update {
             it.copy(
                 route = Route.Camera,
@@ -940,13 +1060,17 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             )
         }
-        val elev = place.elevationM ?: demSet.sample(place.latitude, place.longitude) ?: _state.value.observer.groundM
-        _state.update { it.copy(target = TargetFix(place.copy(elevationM = elev), elev, null, emptyList())) }
+        // Keep place.elevationM null when DEM isn't loaded yet so refreshTargetLos re-samples once DEM loads!
+        val knownElev = place.elevationM?.takeIf { it.isFinite() } ?: demSet.sample(place.latitude, place.longitude)
+        val displayElev = knownElev ?: _state.value.observer.groundM
+        val storedPlace = if (knownElev != null) place.copy(elevationM = knownElev) else place
+        _state.update { it.copy(target = TargetFix(storedPlace, displayElev, null, emptyList())) }
         refreshTargetLos()
-        haptics.tap()
+        tapHaptic()
     }
 
     fun clearTarget() {
+        haptics.reset()
         _state.update { it.copy(target = null) }
     }
 
@@ -955,28 +1079,34 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val observer = _state.value.observer
         losJob?.cancel()
         losJob = viewModelScope.launch(Dispatchers.Default) {
-            val tElev = target.place.elevationM ?: demSet.sample(target.place.latitude, target.place.longitude) ?: target.elevationM
+            val sampledElev = target.place.elevationM?.takeIf { it.isFinite() } ?: demSet.sample(target.place.latitude, target.place.longitude)
+            val tElev = sampledElev ?: target.elevationM
             val targetLlh = LatLonHeight(target.place.latitude, target.place.longitude, tElev)
             val los = analyzeLos(observer.asLatLonHeight, targetLlh, demSet)
             val samples3D = sample3dSightline(observer.asLatLonHeight, targetLlh, los)
             _state.update { cur ->
                 if (cur.target?.place?.id == target.place.id) {
-                    cur.copy(target = cur.target.copy(elevationM = tElev, los = los, sightline3D = samples3D))
+                    val updatedPlace = if (sampledElev != null && cur.target.place.elevationM == null) {
+                        cur.target.place.copy(elevationM = sampledElev)
+                    } else cur.target.place
+                    cur.copy(target = cur.target.copy(place = updatedPlace, elevationM = tElev, los = los, sightline3D = samples3D))
                 } else cur
             }
         }
     }
 
     private fun rebuildVisibleLandmarks() {
-        val observer = _state.value.observer
-        val pano = _state.value.panorama
+        val cur = _state.value
+        if (cur.flight.active) return // Flight Mode manages its own 400 km aerial window landmarks
+        val observer = cur.observer
+        val pano = cur.panorama
         val allPlaces = mergedPlaces()
         val list = ArrayList<VisibleLandmark>(allPlaces.size)
 
         for (p in allPlaces) {
             val geo = inverseGeodesic(observer.latLon, LatLon(p.latitude, p.longitude))
             if (geo.distanceM < 30.0 || geo.distanceM > 140_000.0) continue
-            val elev = p.elevationM ?: demSet.sample(p.latitude, p.longitude) ?: observer.groundM
+            val elev = p.elevationM?.takeIf { it.isFinite() } ?: demSet.sample(p.latitude, p.longitude) ?: observer.groundM
             val appElev = apparentElevationDeg(observer.effectiveEyeM, elev, geo.distanceM)
             val visible = pano?.isLikelyVisible(geo.bearingDeg, appElev, geo.distanceM) ?: true
 
@@ -1002,13 +1132,13 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(visibleLandmarks = list) }
     }
 
-    /** Fixed Tap-to-Inspect raycaster with smart nearest-peak snapping! */
+    /** Fixed Tap-to-Inspect raycaster with smart nearest-peak snapping & real LOS occlusion! */
     fun inspectAtScreenPoint(xPx: Float, yPx: Float) {
         val cur = _state.value
         if (cur.horizonAlignMode) return
         val (bearing, elevation) = unproject(xPx, yPx, cur.viewportW, cur.viewportH, cur.pose.basis)
         viewModelScope.launch(Dispatchers.Default) {
-            // Check if user tapped directly on a known visible peak/pin within 2.4° angular tolerance
+            // Check if user tapped directly on a known visible peak/pin within 2.6° angular tolerance
             val snapped = cur.visibleLandmarks
                 .filter { it.isVisible || it.place.isHome || it.place.kind == PlaceKind.PIN }
                 .minByOrNull { lm ->
@@ -1026,12 +1156,22 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
 
-            val finalHit = hit ?: run {
+            val finalHit: RaycastHit
+            val isHidden: Boolean
+            val occluderDist: Double?
+            if (hit != null) {
+                finalHit = hit
+                val los = analyzeLos(cur.observer.asLatLonHeight, hit.point, demSet, samples = 80)
+                isHidden = los.isHidden
+                occluderDist = los.occluderDistanceM
+            } else {
                 val p = snapped!!.place
                 val e = p.elevationM ?: cur.observer.groundM
                 val llh = LatLonHeight(p.latitude, p.longitude, e)
                 val los = analyzeLos(cur.observer.asLatLonHeight, llh, demSet, samples = 80)
-                RaycastHit(
+                isHidden = los.isHidden
+                occluderDist = los.occluderDistanceM
+                finalHit = RaycastHit(
                     point = llh,
                     distanceM = snapped.distanceM,
                     bearingDeg = snapped.bearingDeg,
@@ -1043,22 +1183,22 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            // Also snap to any catalog place within 400 m of the raycast ground hit
+            // Also snap to any catalog place within 450 m of the raycast ground hit
             val nearHitPlace = snapped?.place ?: mergedPlaces()
                 .minByOrNull { movedMeters(finalHit.point.latitude, finalHit.point.longitude, it.latitude, it.longitude) }
                 ?.takeIf { movedMeters(finalHit.point.latitude, finalHit.point.longitude, it.latitude, it.longitude) < 450.0 }
 
             val title = nearHitPlace?.name ?: "Ground Point"
             val subtitle = nearHitPlace?.subtitle
-                ?: String.format("%.4f°N, %.4f°E · Slope %d%%", finalHit.point.latitude, finalHit.point.longitude, finalHit.slopePct)
+                ?: "${formatLatLon(finalHit.point.latitude, finalHit.point.longitude, 4)} · Slope ${finalHit.slopePct}%"
 
             _state.update {
                 it.copy(
-                    measure = MeasureFix(finalHit, nearHitPlace, title, subtitle),
+                    measure = MeasureFix(finalHit, nearHitPlace, title, subtitle, isHidden, occluderDist),
                     sheet = Sheet.Measure,
                 )
             }
-            haptics.tap()
+            tapHaptic()
         }
     }
 
@@ -1079,27 +1219,25 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         selectAfter: Boolean = false,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val elev = elevationM ?: demSet.sample(lat, lon)
-            if (makeHome) db.pinDao().clearHomeFlag()
-            val id = db.pinDao().upsert(
-                PinEntity(
-                    name = name.trim().ifBlank { "Saved Pin" },
-                    subtitle = subtitle.ifBlank { if (makeHome) "Home" else "Saved Pin" },
-                    latitude = lat,
-                    longitude = lon,
-                    elevationM = elev,
-                    kind = if (makeHome) PlaceKind.HOME.name else kind.name,
-                    isFavorite = true,
-                    isHome = makeHome,
-                )
+            val elev = elevationM?.takeIf { it.isFinite() } ?: demSet.sample(lat, lon)
+            val entity = PinEntity(
+                name = name.trim().ifBlank { "Saved Pin" },
+                subtitle = subtitle.ifBlank { if (makeHome) "Home" else "Saved Pin" },
+                latitude = lat,
+                longitude = lon,
+                elevationM = elev,
+                kind = if (makeHome) PlaceKind.HOME.name else kind.name,
+                isFavorite = true,
+                isHome = makeHome,
             )
-            showBanner(if (makeHome) "Saved $name as Home!" else "Saved pin: $name")
+            val id = if (makeHome) db.pinDao().upsertAsHomeAtomic(entity) else db.pinDao().upsert(entity)
+            showBanner(if (makeHome) "Saved ${entity.name} as Home!" else "Saved pin: ${entity.name}")
             if (selectAfter) {
                 selectTarget(
                     IndexedPlace(
                         id = "pin-$id",
-                        name = name,
-                        subtitle = subtitle,
+                        name = entity.name,
+                        subtitle = entity.subtitle,
                         latitude = lat,
                         longitude = lon,
                         elevationM = elev,
@@ -1114,19 +1252,19 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun saveCurrentSpotAsPin(name: String = "My Viewpoint", makeHome: Boolean = false) {
         val obs = _state.value.observer
-        val sub = if (makeHome) "Home · saved from GPS" else String.format("%.4f°N, %.4f°E", obs.latitude, obs.longitude)
+        val sub = if (makeHome) "Home · saved from GPS" else formatLatLon(obs.latitude, obs.longitude, 4)
         savePin(name, sub, obs.latitude, obs.longitude, obs.groundM, if (makeHome) PlaceKind.HOME else PlaceKind.VIEWPOINT, makeHome)
     }
 
     fun setPinAsHome(pin: PinEntity) {
         viewModelScope.launch(Dispatchers.IO) {
-            db.pinDao().clearHomeFlag()
-            db.pinDao().markAsHome(pin.id)
+            db.pinDao().setHomeAtomic(pin.id)
             showBanner("${pin.name} is now set as Home!")
         }
     }
 
     fun togglePinVisited(pin: PinEntity) {
+        autoSummitHandledIds.add(pin.id)
         viewModelScope.launch(Dispatchers.IO) {
             val next = !pin.visited
             db.pinDao().setVisited(pin.id, next, if (next) System.currentTimeMillis() else null)
@@ -1144,11 +1282,18 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val target = _state.value.target?.place ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val existing = _state.value.pins.firstOrNull {
-                movedMeters(it.latitude, it.longitude, target.latitude, target.longitude) < 80.0
+                "pin-${it.id}" == target.id || movedMeters(it.latitude, it.longitude, target.latitude, target.longitude) < 80.0
             }
             if (existing != null) {
-                db.pinDao().setFavorite(existing.id, !existing.isFavorite)
-                showBanner(if (!existing.isFavorite) "Added ${target.name} to Favorites" else "Removed from Favorites")
+                if (existing.isHome) {
+                    showBanner("${existing.name} is your Home pin (always saved)")
+                } else if (existing.isFavorite && !existing.visited) {
+                    db.pinDao().deleteById(existing.id)
+                    showBanner("Removed ${target.name} from Favorites")
+                } else {
+                    db.pinDao().setFavorite(existing.id, !existing.isFavorite)
+                    showBanner(if (!existing.isFavorite) "Added ${target.name} to Favorites" else "Removed from Favorites")
+                }
             } else {
                 savePin(target.name, target.subtitle, target.latitude, target.longitude, target.elevationM, target.kind)
             }
@@ -1161,12 +1306,13 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(searchQuery = query) }
         refreshSearchLocal()
 
-        // Check if query is directly a coordinate or Google Maps URL!
+        // Check if query is directly a coordinate or Google Maps URL (including short maps.app.goo.gl links!)
         val parsed = ShareParser.parse(query)
         if (parsed != null && parsed.latitude != null && parsed.longitude != null) {
+            searchJob?.cancel()
             val coordPlace = IndexedPlace(
                 id = "coord-${parsed.latitude}-${parsed.longitude}",
-                name = parsed.label ?: String.format("%.5f, %.5f", parsed.latitude, parsed.longitude),
+                name = parsed.label ?: formatLatLon(parsed.latitude, parsed.longitude, 5),
                 subtitle = "Coordinates / Link",
                 latitude = parsed.latitude,
                 longitude = parsed.longitude,
@@ -1174,7 +1320,34 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 kind = PlaceKind.PIN,
                 source = "coords",
             )
-            _state.update { it.copy(onlineResults = listOf(coordPlace)) }
+            _state.update {
+                it.copy(onlineResults = listOf(coordPlace), googleResults = emptyList(), isSearchingOnline = false)
+            }
+            return
+        }
+
+        if (parsed?.shortUrlToResolve != null) {
+            searchJob?.cancel()
+            searchJob = viewModelScope.launch {
+                _state.update { it.copy(isSearchingOnline = true, googleResults = emptyList()) }
+                val resolved = network.resolveRedirectUrl(parsed.shortUrlToResolve)
+                val second = ShareParser.parse(resolved)
+                if (second?.latitude != null && second.longitude != null) {
+                    val linkPlace = IndexedPlace(
+                        id = "link-${second.latitude}-${second.longitude}",
+                        name = second.label ?: parsed.label ?: "Shared Map Link",
+                        subtitle = formatLatLon(second.latitude, second.longitude, 5),
+                        latitude = second.latitude,
+                        longitude = second.longitude,
+                        elevationM = demSet.sample(second.latitude, second.longitude),
+                        kind = PlaceKind.PIN,
+                        source = "share",
+                    )
+                    _state.update { it.copy(onlineResults = listOf(linkPlace), isSearchingOnline = false) }
+                } else {
+                    _state.update { it.copy(onlineResults = emptyList(), isSearchingOnline = false) }
+                }
+            }
             return
         }
 
@@ -1184,7 +1357,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         searchJob = viewModelScope.launch {
-            delay(320)
+            delay(650)
             _state.update { it.copy(isSearchingOnline = true) }
             val obs = _state.value.observer
             val nom = network.searchNominatim(query, obs.latitude, obs.longitude)
@@ -1236,7 +1409,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             val place = IndexedPlace(
                 id = "share-${System.currentTimeMillis()}",
                 name = parsed.label ?: "Shared Location",
-                subtitle = String.format("%.5f°N, %.5f°E", parsed.latitude, parsed.longitude),
+                subtitle = formatLatLon(parsed.latitude, parsed.longitude, 5),
                 latitude = parsed.latitude,
                 longitude = parsed.longitude,
                 elevationM = demSet.sample(parsed.latitude, parsed.longitude),
@@ -1256,7 +1429,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 val place = IndexedPlace(
                     id = "share-${System.currentTimeMillis()}",
                     name = second.label ?: parsed.label ?: "Shared Spot",
-                    subtitle = String.format("%.5f°N, %.5f°E", second.latitude, second.longitude),
+                    subtitle = formatLatLon(second.latitude, second.longitude, 5),
                     latitude = second.latitude,
                     longitude = second.longitude,
                     elevationM = demSet.sample(second.latitude, second.longitude),
@@ -1277,7 +1450,9 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(timeOffsetMinutes = minutesOffset, dateOffsetDays = daysOffset) }
         val obs = _state.value.observer
         val pano = _state.value.panorama
-        viewModelScope.launch(Dispatchers.Default) {
+        celestialJob?.cancel()
+        celestialJob = viewModelScope.launch(Dispatchers.Default) {
+            delay(40)
             val summary = Ephemeris.computeDaySummary(obs.latitude, obs.longitude, effectiveCelestialMillis(), pano)
             _state.update { it.copy(celestial = summary) }
         }
@@ -1296,46 +1471,80 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun loadPhotoForPeakId(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val bmp = runCatching {
-                appCtx.contentResolver.openInputStream(uri)?.use { stream ->
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                    BitmapFactory.decodeStream(stream, null, opts)
-                }
-            }.getOrNull()
-
-            if (bmp == null) {
-                showBanner("Could not read image from gallery.")
-                return@launch
-            }
-
             var lat = _state.value.observer.latitude
             var lon = _state.value.observer.longitude
             var heading = _state.value.pose.headingDeg
-            var fov = 56.0
+            var focal35 = 0
+            var exifRotationDeg = 0
+            var exifFlipped = false
+            var hasExifGps = false
             var note = "Drag horizontally & vertically to align ridges with your photo!"
 
             runCatching {
                 appCtx.contentResolver.openInputStream(uri)?.use { stream ->
                     val exif = ExifInterface(stream)
                     val latLong = exif.latLong
-                    if (latLong != null) {
+                    if (latLong != null && latLong[0].isFinite() && latLong[1].isFinite()) {
                         lat = latLong[0]
                         lon = latLong[1]
-                        note = String.format("EXIF GPS found (%.4f, %.4f) — drag to fine-tune!", lat, lon)
+                        hasExifGps = true
+                        note = "EXIF GPS found (${formatLatLon(lat, lon, 4)}) — drag to fine-tune!"
                     }
                     val imgDir = exif.getAttributeDouble(ExifInterface.TAG_GPS_IMG_DIRECTION, Double.NaN)
                     if (imgDir.isFinite()) heading = wrap360(imgDir)
-                    val focal35 = exif.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)
-                    if (focal35 in 12..300) {
-                        fov = (2.0 * kotlin.math.atan(18.0 / focal35) * 180.0 / Math.PI).coerceIn(15.0, 110.0)
-                    }
+                    focal35 = exif.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)
+                    exifRotationDeg = exif.rotationDegrees
+                    exifFlipped = exif.isFlipped
                 }
             }
+
+            // 1. Bounds-only pass to prevent OOM on 50-200 MP phone photos!
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching {
+                appCtx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            }
+            var sampleSize = 1
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+            while (maxSide / sampleSize > 2048) sampleSize *= 2
+
+            val decoded = runCatching {
+                appCtx.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+                }
+            }.getOrNull()
+
+            if (decoded == null) {
+                showBanner("Could not read image from gallery.")
+                return@launch
+            }
+
+            // 2. Apply EXIF rotation / flip so portrait camera photos are NEVER sideways!
+            val bmp = if (exifRotationDeg != 0 || exifFlipped) {
+                runCatching {
+                    val m = Matrix()
+                    if (exifFlipped) m.postScale(-1f, 1f)
+                    if (exifRotationDeg != 0) m.postRotate(exifRotationDeg.toFloat())
+                    Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true).also {
+                        if (it != decoded) decoded.recycle()
+                    }
+                }.getOrDefault(decoded)
+            } else decoded
+
+            // 3. Adjust 35mm-equivalent horizontal FOV for portrait (24mm wide) vs landscape (36mm wide)!
+            val isPortraitPhoto = bmp.height > bmp.width
+            val halfSensorWidthMm = if (isPortraitPhoto) 12.0 else 18.0
+            val fov = if (focal35 in 12..300) {
+                (2.0 * kotlin.math.atan(halfSensorWidthMm / focal35) * 180.0 / Math.PI).coerceIn(15.0, 110.0)
+            } else if (isPortraitPhoto) 46.0 else 62.0
 
             val elev = (demSet.sample(lat, lon) ?: _state.value.observer.groundM) + 1.5
             val llh = LatLonHeight(lat, lon, elev)
             val pano = PanoramaEngine.compute(llh, demSet)
             val landmarks = computeLandmarksFor(llh, pano)
+
+            if (hasExifGps && !pano.hasTerrain) {
+                note = "Photo GPS is outside cached offline DEM — download offline terrain in Settings!"
+            }
 
             _state.update {
                 it.copy(
@@ -1376,7 +1585,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         return mergedPlaces().mapNotNull { p ->
             val geo = inverseGeodesic(observer.latLon, LatLon(p.latitude, p.longitude))
             if (geo.distanceM < 50.0 || geo.distanceM > 140_000.0) return@mapNotNull null
-            val e = p.elevationM ?: demSet.sample(p.latitude, p.longitude) ?: observer.elevationM
+            val e = p.elevationM?.takeIf { it.isFinite() } ?: demSet.sample(p.latitude, p.longitude) ?: observer.elevationM
             val app = apparentElevationDeg(observer.elevationM, e, geo.distanceM)
             val vis = pano.isLikelyVisible(geo.bearingDeg, app, geo.distanceM)
             VisibleLandmark(p.copy(elevationM = e), geo.distanceM, geo.bearingDeg, app, vis, (e * 0.1) + if (vis) 100.0 else 0.0)
@@ -1392,6 +1601,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         radiusTiles: Int = 1,
         silent: Boolean = false,
     ) {
+        if (_state.value.offlineDownload.active) {
+            if (!silent) showBanner("Offline download already in progress...")
+            return
+        }
         viewModelScope.launch {
             if (!silent) {
                 _state.update {
@@ -1406,22 +1619,27 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             val radiusKm = if (radiusTiles >= 2) 45 else 25
             val osmPlaces = network.fetchOverpassRegion(lat, lon, radiusKm, demSet)
             if (osmPlaces.isNotEmpty()) {
-                catalogPlaces = catalogLoader.loadBundled(demSet)
-                _state.update { it.copy(catalogCount = catalogPlaces.size) }
+                val reloaded = withContext(Dispatchers.IO) { catalogLoader.loadBundled(demSet) }
+                catalogPlaces = reloaded
+                _state.update { it.copy(catalogCount = reloaded.size) }
+                rebuildVisibleLandmarks()
+                refreshSearchLocal()
             }
             if (tiles > 0) {
-                db.offlineRegionDao().upsert(
-                    OfflineRegionEntity(
-                        id = "reg_${(lat * 10).toInt()}_${(lon * 10).toInt()}",
-                        name = label,
-                        centerLat = lat,
-                        centerLon = lon,
-                        radiusKm = radiusKm,
-                        tileCount = tiles,
-                        placeCount = osmPlaces.size,
-                        sizeBytes = bytes,
+                withContext(Dispatchers.IO) {
+                    db.offlineRegionDao().upsert(
+                        OfflineRegionEntity(
+                            id = "reg_${(lat * 10).toInt()}_${(lon * 10).toInt()}",
+                            name = label,
+                            centerLat = lat,
+                            centerLon = lon,
+                            radiusKm = radiusKm,
+                            tileCount = tiles,
+                            placeCount = osmPlaces.size,
+                            sizeBytes = bytes,
+                        )
                     )
-                )
+                }
                 recomputePanoramaAndDependents(_state.value.observer)
                 if (!silent) showBanner("Offline pack ready: $tiles terrain tiles & ${osmPlaces.size} peaks/places!")
             } else if (!silent) {
@@ -1431,16 +1649,37 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // --- GPX & SVG Export / Import ---
-
-    fun exportPinsGpxFile(): File {
-        val dir = File(appCtx.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "sightline-pins.gpx")
-        val waypoints = _state.value.pins.map {
-            GpxWaypoint(it.name, it.latitude, it.longitude, it.elevationM, it.subtitle, it.kind)
+    fun deleteOfflineRegion(region: OfflineRegionEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.offlineRegionDao().deleteById(region.id)
+            showBanner("Removed ${region.name} from offline list")
         }
-        file.writeText(GpxCodec.exportGpx(waypoints))
-        return file
+    }
+
+    // --- GPX, SVG & Snapshot Async Export / Import ---
+
+    fun exportAndSharePinsGpx(context: Context) {
+        val pins = _state.value.pins
+        if (pins.isEmpty()) {
+            showBanner("No saved pins to export yet.")
+            return
+        }
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(appCtx.cacheDir, "exports").apply { mkdirs() }
+                    val f = File(dir, "sightline-pins.gpx")
+                    val waypoints = pins.map {
+                        GpxWaypoint(it.name, it.latitude, it.longitude, it.elevationM, it.subtitle, it.kind)
+                    }
+                    f.writeText(GpxCodec.exportGpx(waypoints))
+                    f
+                }.getOrNull()
+            }
+            if (file == null || !SnapshotExporter.shareFile(context, file, "application/gpx+xml", "Export Sightline Pins (GPX)")) {
+                showBanner("Could not export GPX file.")
+            }
+        }
     }
 
     fun importPinsFromGpxUri(uri: Uri) {
@@ -1457,7 +1696,15 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 showBanner("No waypoints found in that GPX file.")
                 return@launch
             }
+            val existing = db.pinDao().getAll()
+            var addedCount = 0
             for (w in imported) {
+                val dup = existing.firstOrNull { p ->
+                    p.name.equals(w.name, ignoreCase = true) &&
+                        movedMeters(p.latitude, p.longitude, w.latitude, w.longitude) < 50.0
+                }
+                if (dup != null) continue
+                val kind = PlaceKind.entries.firstOrNull { it.name.equals(w.category, ignoreCase = true) } ?: PlaceKind.PIN
                 db.pinDao().upsert(
                     PinEntity(
                         name = w.name,
@@ -1465,34 +1712,95 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                         latitude = w.latitude,
                         longitude = w.longitude,
                         elevationM = w.elevationM ?: demSet.sample(w.latitude, w.longitude),
-                        kind = if (w.category.equals("PEAK", true)) PlaceKind.PEAK.name else PlaceKind.PIN.name,
+                        kind = if (kind == PlaceKind.HOME) PlaceKind.PIN.name else kind.name,
                         isFavorite = true,
                     )
                 )
+                addedCount++
             }
-            showBanner("Imported ${imported.size} pins from GPX!")
+            showBanner(
+                if (addedCount > 0) "Imported $addedCount new pins from GPX!"
+                else "All ${imported.size} GPX pins are already saved."
+            )
         }
     }
 
-    fun exportPanoramaSvgFile(): File? {
-        val pano = _state.value.panorama ?: return null
-        val dir = File(appCtx.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "sightline-panorama-360.svg")
-        val labels = _state.value.visibleLandmarks
-            .filter { it.isVisible }
-            .take(40)
-            .map {
-                PanoramaSvgLabel(
-                    name = it.place.name,
-                    bearingDeg = it.bearingDeg,
-                    elevationDeg = it.apparentElevationDeg,
-                    elevationM = it.place.elevationM ?: 0.0,
-                )
+    fun exportAndSharePanoramaSvg(context: Context) {
+        val cur = _state.value
+        val pano = cur.panorama
+        if (pano == null || !pano.hasTerrain) {
+            showBanner("No terrain panorama loaded to export yet.")
+            return
+        }
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(appCtx.cacheDir, "exports").apply { mkdirs() }
+                    val f = File(dir, "sightline-panorama-360.svg")
+                    val labels = cur.visibleLandmarks
+                        .filter { it.isVisible }
+                        .take(40)
+                        .map {
+                            PanoramaSvgLabel(
+                                name = it.place.name,
+                                bearingDeg = it.bearingDeg,
+                                elevationDeg = it.apparentElevationDeg,
+                                elevationM = it.place.elevationM ?: 0.0,
+                            )
+                        }
+                    val title = cur.observer.teleportName
+                        ?: "${formatLatLon(cur.observer.latitude, cur.observer.longitude, 4)} (${cur.observer.effectiveEyeM.toInt()}m)"
+                    f.writeText(pano.toSvg(title, labels))
+                    f
+                }.getOrNull()
             }
-        val title = _state.value.observer.teleportName
-            ?: String.format("%.4f°N, %.4f°E (%dm)", _state.value.observer.latitude, _state.value.observer.longitude, _state.value.observer.effectiveEyeM.toInt())
-        file.writeText(pano.toSvg(title, labels))
-        return file
+            if (file == null || !SnapshotExporter.shareFile(context, file, "image/svg+xml", "Export 360° SVG Panorama")) {
+                showBanner("Could not export 360° SVG panorama.")
+            }
+        }
+    }
+
+    fun exportAndShareSnapshot(
+        context: Context,
+        background: Bitmap?,
+        width: Int,
+        height: Int,
+        basis: CameraBasis,
+        headingDeg: Double,
+        observerLat: Double,
+        observerLon: Double,
+        observerAltM: Double,
+        panorama: PanoramaData?,
+        landmarks: List<VisibleLandmark>,
+        targetTitle: String?,
+        chooserTitle: String = "Share Sightline Snapshot",
+    ) {
+        val imperial = _state.value.settings.useImperial
+        showBanner("Preparing AR postcard...")
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    SnapshotExporter.renderPostcard(
+                        context = appCtx,
+                        background = background,
+                        width = width,
+                        height = height,
+                        basis = basis,
+                        headingDeg = headingDeg,
+                        observerLat = observerLat,
+                        observerLon = observerLon,
+                        observerAltM = observerAltM,
+                        panorama = panorama,
+                        landmarks = landmarks,
+                        targetTitle = targetTitle,
+                        imperial = imperial,
+                    )
+                }.getOrNull()
+            }
+            if (file == null || !SnapshotExporter.shareFile(context, file, "image/png", chooserTitle)) {
+                showBanner("Could not export AR snapshot.")
+            }
+        }
     }
 
     // --- In-App Auto-Updater ---
@@ -1501,7 +1809,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             if (!silentIfUpToDate) _state.update { it.copy(updateState = UpdateState.Checking) }
             val result = updater.checkForUpdate(BuildConfig.VERSION_NAME)
-            updateSettings { it.copy(lastUpdateCheckMs = System.currentTimeMillis()) }
+            // Only record lastUpdateCheckMs when GitHub was actually reached (don't throttle offline errors for 12h!)
+            if (result !is UpdateState.Error) {
+                updateSettings { it.copy(lastUpdateCheckMs = System.currentTimeMillis()) }
+            }
             if (silentIfUpToDate && result !is UpdateState.Available) {
                 _state.update { it.copy(updateState = UpdateState.Idle) }
             } else {
@@ -1511,6 +1822,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun downloadAndInstallUpdate(release: ReleaseInfo) {
+        if (_state.value.updateState is UpdateState.Downloading) return
         viewModelScope.launch {
             val result = updater.downloadRelease(release) { progress ->
                 _state.update { it.copy(updateState = progress) }
@@ -1519,7 +1831,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             if (result is UpdateState.ReadyToInstall) {
                 val launched = updater.launchInstaller(result.apkFile)
                 if (!launched) {
-                    showBanner("Enable 'Allow from this source' for Sightline, then tap Install!")
+                    pendingInstallAfterPermission = true
+                    showBanner("Enable 'Allow from this source' for Sightline, then return!")
+                } else {
+                    pendingInstallAfterPermission = false
                 }
             }
         }
@@ -1529,11 +1844,15 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         val ready = _state.value.updateState as? UpdateState.ReadyToInstall ?: return
         val launched = updater.launchInstaller(ready.apkFile)
         if (!launched) {
+            pendingInstallAfterPermission = true
             showBanner("Allow app installs for Sightline in Settings, then return and tap Install.")
+        } else {
+            pendingInstallAfterPermission = false
         }
     }
 
     fun dismissUpdateBanner() {
+        pendingInstallAfterPermission = false
         _state.update { it.copy(updateState = UpdateState.Idle) }
     }
 
@@ -1544,6 +1863,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             returnToGpsLocation()
             return
         }
+        cameraFovProvided = false
         val (backdrop, lat, lon, heading, pitch) = when (scene) {
             "offscreen" -> DemoSpec("bg_rock_15.jpg", Canon.ILLIKKAL_LAT, Canon.ILLIKKAL_LON, 264.0, -4.0)
             "peak" -> {
@@ -1562,6 +1882,8 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 backdropAsset = backdrop,
                 touchPanMode = true,
                 zoomRatio = 1.0,
+                telescopeMode = false,
+                flight = it.flight.copy(active = false, nightFlightAntiGlare = false),
                 horizontalFovDeg = fov,
                 pose = PoseFix(
                     headingDeg = heading,
@@ -1573,8 +1895,23 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 ),
             )
         }
-        applyObserverCoordinates(lat, lon, null, teleportName = "Demo: Illikkal Kallu", forcePanorama = true)
-        aimAtHome()
+        applyObserverCoordinates(lat, lon, null, teleportName = "Demo: Illikkal Kallu", forcePanorama = true, resetBoost = true)
+        if (scene == "peak") {
+            selectTarget(
+                IndexedPlace(
+                    id = "canon-illikkal",
+                    name = "Illikkal Kallu",
+                    subtitle = "Peak · Kottayam, Kerala",
+                    latitude = Canon.ILLIKKAL_LAT,
+                    longitude = Canon.ILLIKKAL_LON,
+                    elevationM = Canon.ILLIKKAL_PUBLISHED_M,
+                    kind = PlaceKind.PEAK,
+                    source = "curated",
+                )
+            )
+        } else {
+            aimAtHome()
+        }
     }
 
     private data class DemoSpec(val backdrop: String, val lat: Double, val lon: Double, val heading: Double, val pitch: Double)
@@ -1595,9 +1932,8 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
-        val updated = transform(_state.value.settings)
-        settingsStore.save(updated)
-        _state.update { it.copy(settings = updated) }
+        val next = _state.updateAndGet { cur -> cur.copy(settings = transform(cur.settings)) }.settings
+        settingsStore.save(next)
     }
 
     fun showBanner(message: String) {
@@ -1618,42 +1954,81 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
         refreshFlightCalculations()
     }
 
+    private fun computeCurrentFlightPoseSync(f: FlightState, liveSample: LocationSample? = null): Pair<FlightPoseEstimate, Boolean> {
+        val gps = liveSample ?: if (f.useLiveGps) lastGpsLocation else null
+        val gpsSpeedKmh = gps?.speedMps?.let { it * 3.6 }
+        val gpsAltM = gps?.altitudeWgs84M?.let { Canon.wgs84ToMsl(it, gps.latitude, gps.longitude) }
+        val isAirborneGps = gps != null && ((gpsSpeedKmh ?: 0.0) > 180.0 || (gpsAltM ?: 0.0) > 600.0)
+        val pose = FlightEngine.computeFlightPose(
+            origin = f.origin,
+            destination = f.destination,
+            progressFraction = f.progressFraction,
+            windowSide = f.windowSide,
+            cruiseAltM = f.cruiseAltitudeFt * 0.3048,
+            liveGpsLat = if (isAirborneGps) gps?.latitude else null,
+            liveGpsLon = if (isAirborneGps) gps?.longitude else null,
+            liveGpsAltM = if (isAirborneGps) gpsAltM else null,
+            liveGpsBearingDeg = if (isAirborneGps) gps?.bearingDeg?.toDouble() else null,
+            liveGpsSpeedKmh = if (isAirborneGps) gpsSpeedKmh else null,
+        )
+        return pose to isAirborneGps
+    }
+
     fun startFlightMode() {
         val f = _state.value.flight
+        if (f.origin.iata == f.destination.iata) {
+            showBanner("Pick two different airports for your flight route.")
+            return
+        }
+        val (fPose, isAirborne) = computeCurrentFlightPoseSync(f)
         _state.update {
             it.copy(
                 sheet = Sheet.None,
                 route = Route.Camera,
                 demoMode = false,
-                flight = f.copy(active = true),
+                flight = f.copy(active = true, pose = fPose, usingLiveGpsNow = isAirborne),
             )
         }
+        lockWindowSeatGyro(silent = true, explicitPose = fPose)
         refreshFlightCalculations()
-        lockWindowSeatGyro(silent = true)
         showBanner("Flight Mode active: ${f.origin.iata} -> ${f.destination.iata} (${f.windowSide.label})")
     }
 
     fun exitFlightMode() {
         val wasNight = _state.value.flight.nightFlightAntiGlare
+        // Always restore user's real ground compass calibration!
+        orientationController.setCalibrationOffsets(
+            _state.value.settings.headingOffsetDeg,
+            _state.value.settings.pitchOffsetDeg,
+        )
+        orientationController.setGyroHold(false)
         _state.update {
             it.copy(
+                gyroHold = false,
                 flight = it.flight.copy(active = false, nightFlightAntiGlare = false),
             )
         }
         if (wasNight) {
             updateSettings { it.copy(displayMode = DisplayMode.STANDARD) }
         }
-        setGyroHold(false)
         returnToGpsLocation()
         showBanner("Exited Airplane Window Mode")
     }
 
     fun setFlightOrigin(airport: Airport) {
+        if (airport.iata == _state.value.flight.destination.iata) {
+            showBanner("Departure and arrival airports must be different.")
+            return
+        }
         _state.update { it.copy(flight = it.flight.copy(origin = airport)) }
         refreshFlightCalculations()
     }
 
     fun setFlightDestination(airport: Airport) {
+        if (airport.iata == _state.value.flight.origin.iata) {
+            showBanner("Arrival and departure airports must be different.")
+            return
+        }
         _state.update { it.copy(flight = it.flight.copy(destination = airport)) }
         refreshFlightCalculations()
     }
@@ -1667,9 +2042,13 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setFlightWindowSide(side: WindowSide) {
-        _state.update { it.copy(flight = it.flight.copy(windowSide = side)) }
+        val updatedFlight = _state.value.flight.copy(windowSide = side)
+        val (fPose, isAirborne) = computeCurrentFlightPoseSync(updatedFlight)
+        _state.update {
+            it.copy(flight = updatedFlight.copy(pose = fPose, usingLiveGpsNow = isAirborne))
+        }
+        if (updatedFlight.active) lockWindowSeatGyro(silent = true, explicitPose = fPose)
         refreshFlightCalculations()
-        if (_state.value.flight.active) lockWindowSeatGyro(silent = true)
     }
 
     fun setFlightProgress(fraction: Double) {
@@ -1698,19 +2077,25 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
      * Fuselage-Proof Window-Seat Gyro Lock:
      * Snaps Sightline's heading perpendicular to the aircraft wing (Left -90° / Right +90°)
      * and engages 3D Gyro Hold so metal cabin walls cannot distort your compass!
+     * Uses a transient flight offset cleanly restored when exiting Flight Mode.
      */
-    fun lockWindowSeatGyro(silent: Boolean = false) {
-        val fPose = _state.value.flight.pose ?: return
+    fun lockWindowSeatGyro(silent: Boolean = false, explicitPose: FlightPoseEstimate? = null) {
+        val cur = _state.value
+        if (!cur.flight.active && explicitPose == null) {
+            startFlightMode()
+            return
+        }
+        val fPose = explicitPose ?: cur.flight.pose ?: return
         val lookHeading = fPose.windowLookBearingDeg
         val dipPitch = (fPose.horizonDipDeg - 6.0).coerceIn(-25.0, 0.0)
-        if (orientationController.hasGyroscope && !_state.value.touchPanMode) {
-            val delta = signedDeltaDegrees(_state.value.pose.headingDeg, lookHeading)
-            val newOff = signedDeltaDegrees(0.0, _state.value.settings.headingOffsetDeg + delta)
-            orientationController.setCalibrationOffsets(newOff, _state.value.settings.pitchOffsetDeg)
+        if (orientationController.hasGyroscope && !cur.touchPanMode) {
+            val delta = signedDeltaDegrees(cur.pose.headingDeg, lookHeading)
+            val newOff = signedDeltaDegrees(0.0, orientationController.currentHeadingOffsetDeg + delta)
+            orientationController.setCalibrationOffsets(newOff, cur.settings.pitchOffsetDeg)
             orientationController.setGyroHold(true)
             _state.update { it.copy(gyroHold = true) }
         } else {
-            val fov = _state.value.horizontalFovDeg
+            val fov = cur.horizontalFovDeg
             val basis = basisFromPose(CameraPose(lookHeading, dipPitch, 0.0, fov))
             _state.update {
                 it.copy(
@@ -1733,6 +2118,10 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun downloadFlightCorridorOffline() {
+        if (_state.value.offlineDownload.active) {
+            showBanner("Download already in progress...")
+            return
+        }
         val f = _state.value.flight
         val waypoints = FlightEngine.routeCorridorWaypoints(
             LatLon(f.origin.latitude, f.origin.longitude),
@@ -1742,8 +2131,24 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
             _state.update {
                 it.copy(offlineDownload = OfflineDownloadProgress(true, "Caching ${f.origin.iata}->${f.destination.iata} flight corridor...", 0, waypoints.size))
             }
-            val (tiles, _) = network.downloadFlightCorridor(waypoints, demSet) { done, tot ->
+            val (tiles, bytes) = network.downloadFlightCorridor(waypoints, demSet) { done, tot ->
                 _state.update { it.copy(offlineDownload = OfflineDownloadProgress(true, "Flight terrain tiles ($done/$tot)...", done, tot)) }
+            }
+            if (tiles > 0) {
+                withContext(Dispatchers.IO) {
+                    db.offlineRegionDao().upsert(
+                        OfflineRegionEntity(
+                            id = "flt_${f.origin.iata}_${f.destination.iata}",
+                            name = "Flight ${f.origin.iata} → ${f.destination.iata}",
+                            centerLat = (f.origin.latitude + f.destination.latitude) / 2.0,
+                            centerLon = (f.origin.longitude + f.destination.longitude) / 2.0,
+                            radiusKm = 160,
+                            tileCount = tiles,
+                            placeCount = WorldAviationCatalog.aerialLandmarks.size,
+                            sizeBytes = bytes,
+                        )
+                    )
+                }
             }
             _state.update {
                 it.copy(
@@ -1756,27 +2161,11 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun refreshFlightCalculations(liveSample: LocationSample? = null) {
-        viewModelScope.launch(Dispatchers.Default) {
+        flightCalcJob?.cancel()
+        flightCalcJob = viewModelScope.launch(Dispatchers.Default) {
             val cur = _state.value
             val f = cur.flight
-            val gps = liveSample ?: if (f.useLiveGps) lastGpsLocation else null
-            // Use live GPS only if moving fast (> 180 km/h) or airborne (> 500 m alt)
-            val gpsSpeedKmh = gps?.speedMps?.let { it * 3.6 }
-            val gpsAltM = gps?.altitudeWgs84M?.let { Canon.wgs84ToMsl(it, gps.latitude, gps.longitude) }
-            val isAirborneGps = gps != null && ((gpsSpeedKmh ?: 0.0) > 180.0 || (gpsAltM ?: 0.0) > 600.0)
-
-            val fPose = FlightEngine.computeFlightPose(
-                origin = f.origin,
-                destination = f.destination,
-                progressFraction = f.progressFraction,
-                windowSide = f.windowSide,
-                cruiseAltM = f.cruiseAltitudeFt * 0.3048,
-                liveGpsLat = if (isAirborneGps) gps?.latitude else null,
-                liveGpsLon = if (isAirborneGps) gps?.longitude else null,
-                liveGpsAltM = if (isAirborneGps) gpsAltM else null,
-                liveGpsBearingDeg = if (isAirborneGps) gps?.bearingDeg?.toDouble() else null,
-                liveGpsSpeedKmh = if (isAirborneGps) gpsSpeedKmh else null,
-            )
+            val (fPose, isAirborneGps) = computeCurrentFlightPoseSync(f, liveSample)
 
             val homePlace = cur.homePin?.toIndexedPlace()
             val allFlightCandidates = ArrayList<IndexedPlace>().apply {
@@ -1786,28 +2175,44 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                 addAll(catalogPlaces)
             }
 
-            val depMs = System.currentTimeMillis() + f.departureOffsetHours * 3_600_000L
-            val advice = FlightEngine.recommendWindowSeat(
-                origin = f.origin,
-                destination = f.destination,
-                departureMillis = depMs,
-                landmarks = allFlightCandidates,
-                homePlace = homePlace,
-            )
+            // Cache Seat Advice unless route, departure offset, or pins changed (saves CPU during slider scrub!)
+            val adviceKey = "${f.origin.iata}_${f.destination.iata}_${f.departureOffsetHours}_${cur.pins.size}_${cur.homePin?.id}"
+            val advice = if (adviceKey == lastSeatAdviceKey && f.seatAdvice != null) {
+                f.seatAdvice
+            } else {
+                lastSeatAdviceKey = adviceKey
+                val depMs = System.currentTimeMillis() + f.departureOffsetHours * 3_600_000L
+                FlightEngine.recommendWindowSeat(
+                    origin = f.origin,
+                    destination = f.destination,
+                    departureMillis = depMs,
+                    landmarks = allFlightCandidates,
+                    homePlace = homePlace,
+                )
+            }
 
+            // Reject passing alerts beyond the flight's destination (+100 km buffer)!
+            val maxAlongTrack = fPose.distanceRemainingM + 100_000.0
             val homeAlert = homePlace?.let { FlightEngine.computePassingAlert(fPose, it) }
-                ?.takeIf { it.closestDistanceM <= 320_000.0 }
+                ?.takeIf { it.closestDistanceM <= 320_000.0 && it.alongTrackRemainingM <= maxAlongTrack }
 
             val windowLandmarks = FlightEngine.computeWindowLandmarks(fPose, allFlightCandidates)
 
             val upcoming = windowLandmarks
                 .map { FlightEngine.computePassingAlert(fPose, it.place) }
-                .filter { !it.passedAlready && it.closestDistanceM <= 260_000.0 && it.etaMinutes in 0..90 }
+                .filter { !it.passedAlready && it.closestDistanceM <= 260_000.0 && it.alongTrackRemainingM <= maxAlongTrack && it.etaMinutes in 0..90 }
                 .sortedBy { it.etaMinutes }
                 .take(5)
 
             val cabinM = FlightEngine.cabinAltitudeFromPressureM(orientationController.latestPressureHpa)
             val cabinFt = cabinM?.let { (it * 3.28084).toInt() }
+
+            val flightCelestial = if (f.active) {
+                Ephemeris.computeDaySummary(fPose.latitude, fPose.longitude, effectiveCelestialMillis(), panorama = null)
+            } else null
+            val flightDecl = if (f.active) {
+                orientationController.updateGeomagneticModel(fPose.latitude, fPose.longitude, fPose.altitudeM.toFloat())
+            } else cur.observer.declinationDeg
 
             _state.update { st ->
                 val updatedFlight = st.flight.copy(
@@ -1819,7 +2224,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                     upcomingAlerts = upcoming,
                     windowLandmarks = windowLandmarks,
                 )
-                // If Flight Mode is active, also sync ObserverFix & VisibleLandmarks to the aircraft's 35,000-ft viewpoint!
+                // If Flight Mode is active, sync ObserverFix, Celestial & VisibleLandmarks to the 35,000-ft viewpoint!
                 if (updatedFlight.active) {
                     val convertedLandmarks = windowLandmarks.map { fl ->
                         VisibleLandmark(
@@ -1837,6 +2242,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                         groundM = fPose.altitudeM,
                         eyeM = fPose.altitudeM,
                         altitudeBoostM = 0.0,
+                        declinationDeg = flightDecl,
                         altitudeSource = if (isAirborneGps) "Airborne GPS" else "Flight Cruise",
                         isTeleported = true,
                         teleportName = "Flight ${f.origin.iata}->${f.destination.iata}",
@@ -1844,6 +2250,7 @@ class SightlineViewModel(application: Application) : AndroidViewModel(applicatio
                     st.copy(
                         flight = updatedFlight,
                         observer = aircraftObs,
+                        celestial = flightCelestial ?: st.celestial,
                         visibleLandmarks = convertedLandmarks,
                     )
                 } else {

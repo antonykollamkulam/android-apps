@@ -5,30 +5,40 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.Surface
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -39,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import app.sightline.data.DisplayMode
 import app.sightline.net.UpdateState
 import app.sightline.ui.ActiveSheetOverlay
 import app.sightline.ui.CameraScreen
@@ -51,6 +63,7 @@ import app.sightline.ui.SightlineViewModel
 import app.sightline.ui.ViewshedMapPage
 import app.sightline.ui.theme.LocalSightlinePalette
 import app.sightline.ui.theme.SightlineTheme
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private val vm: SightlineViewModel by viewModels()
@@ -86,11 +99,31 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         updateDisplayRotation()
         requestNeededPermissions()
-        handleIncomingIntent(intent)
+        // Only handle launch intent on fresh start (don't replay old links/demos on recreation!)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         setContent {
             val state by vm.state.collectAsState()
+
+            // Keep status bar icon contrast readable in Sunlight Contrast vs Dark Glass / Night Red
+            LaunchedEffect(state.settings.displayMode, state.route) {
+                val lightBars = state.settings.displayMode == DisplayMode.SUNLIGHT && state.route != Route.Camera
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = lightBars
+            }
+
+            // System Back button closes sheets -> cancels skyline align -> returns to Camera instead of exiting!
+            BackHandler(enabled = state.sheet != Sheet.None || state.horizonAlignMode || state.route != Route.Camera) {
+                when {
+                    state.sheet != Sheet.None -> vm.closeSheet()
+                    state.horizonAlignMode -> vm.cancelHorizonAlign()
+                    state.route != Route.Camera -> vm.navigate(Route.Camera)
+                }
+            }
+
             SightlineTheme(displayMode = state.settings.displayMode) {
+                val palette = LocalSightlinePalette.current
                 Box(Modifier.fillMaxSize()) {
                     when (state.route) {
                         Route.Camera -> {
@@ -99,6 +132,7 @@ class MainActivity : ComponentActivity() {
                                 vm = vm,
                                 onLaunchVoiceSearch = ::launchVoiceSearch,
                                 onPickPhotoForId = { photoPickerLauncher.launch("image/*") },
+                                onRequestPermissions = ::requestOrOpenPermissions,
                             )
                             ActiveSheetOverlay(state, vm)
                         }
@@ -113,21 +147,84 @@ class MainActivity : ComponentActivity() {
                             vm = vm,
                             onPickPhoto = { photoPickerLauncher.launch("image/*") },
                         )
-                        Route.Settings -> SettingsPage(state, vm)
+                        Route.Settings -> SettingsPage(
+                            state = state,
+                            vm = vm,
+                            onRequestPermissions = ::requestOrOpenPermissions,
+                        )
                     }
 
-                    // Proactive In-App Auto-Update Banner (appears on launch when a newer GitHub release exists!)
-                    if (state.route == Route.Camera && state.updateState is UpdateState.Available) {
-                        val rel = (state.updateState as UpdateState.Available).release
-                        UpdateAvailableBanner(
-                            version = rel.versionName,
-                            onInstall = { vm.downloadAndInstallUpdate(rel) },
-                            onDismiss = vm::dismissUpdateBanner,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .statusBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
+                    // Proactive In-App Auto-Update Banner (Available / Downloading / ReadyToInstall)
+                    // Positioned cleanly above bottom dock so it NEVER covers CompassTape!
+                    if (state.route == Route.Camera && state.sheet == Sheet.None) {
+                        when (val u = state.updateState) {
+                            is UpdateState.Available -> UpdateStatusBanner(
+                                title = "Sightline v${u.release.versionName} is ready!",
+                                actionLabel = "Update",
+                                progress = null,
+                                onAction = { vm.downloadAndInstallUpdate(u.release) },
+                                onDismiss = vm::dismissUpdateBanner,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 78.dp),
+                            )
+                            is UpdateState.Downloading -> UpdateStatusBanner(
+                                title = "Downloading v${u.release.versionName}... ${(u.progressFraction * 100).roundToInt()}%",
+                                actionLabel = null,
+                                progress = u.progressFraction,
+                                onAction = {},
+                                onDismiss = null,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 78.dp),
+                            )
+                            is UpdateState.ReadyToInstall -> UpdateStatusBanner(
+                                title = "Sightline v${u.release.versionName} ready to install!",
+                                actionLabel = "Install",
+                                progress = null,
+                                onAction = vm::installDownloadedUpdate,
+                                onDismiss = vm::dismissUpdateBanner,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 78.dp),
+                            )
+                            else -> Unit
+                        }
+                    }
+
+                    // Global Transient Toast Banner (works on Camera, Map, Favorites, Photo ID & Settings!)
+                    val isLandscape = state.viewportW > state.viewportH
+                    val extraTopBar = state.route == Route.Camera && (
+                        state.flight.active || state.observer.isTeleported || state.observer.altitudeBoostM > 1.0
+                    )
+                    val toastTopPad = when {
+                        state.route != Route.Camera -> 68.dp
+                        isLandscape && extraTopBar -> 142.dp
+                        isLandscape -> 114.dp
+                        extraTopBar -> 186.dp
+                        else -> 146.dp
+                    }
+                    AnimatedVisibility(
+                        visible = state.bannerMessage != null,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = toastTopPad, start = 20.dp, end = 20.dp),
+                    ) {
+                        state.bannerMessage?.let { msg ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.surfaceSolid)
+                                    .border(1.dp, palette.accent, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                            ) {
+                                Text(msg, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
                 }
             }
@@ -147,6 +244,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIncomingIntent(intent)
     }
 
@@ -156,6 +254,14 @@ class MainActivity : ComponentActivity() {
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         refreshPermissions()
         vm.startSensors()
+        // If user just granted 'Allow from this source' and returned, resume installing the downloaded APK!
+        if (vm.pendingInstallAfterPermission &&
+            vm.state.value.updateState is UpdateState.ReadyToInstall &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())
+        ) {
+            vm.pendingInstallAfterPermission = false
+            vm.installDownloadedUpdate()
+        }
     }
 
     override fun onPause() {
@@ -195,6 +301,19 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
     }
 
+    private fun requestOrOpenPermissions() {
+        val camDenied = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        val locDenied = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        val canPromptCam = camDenied && shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+        val canPromptLoc = locDenied && shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (canPromptCam || canPromptLoc) {
+            requestNeededPermissions()
+        } else {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            runCatching { startActivity(intent) }.onFailure { requestNeededPermissions() }
+        }
+    }
+
     private fun refreshPermissions() {
         val cam = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         val loc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -229,46 +348,57 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun UpdateAvailableBanner(
-    version: String,
-    onInstall: () -> Unit,
-    onDismiss: () -> Unit,
+private fun UpdateStatusBanner(
+    title: String,
+    actionLabel: String?,
+    progress: Float?,
+    onAction: () -> Unit,
+    onDismiss: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalSightlinePalette.current
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(palette.surfaceSolid)
             .border(1.5.dp, palette.success, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "Sightline v$version is ready!",
-            color = palette.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "Update",
-            color = Color.Black,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(palette.success)
-                .clickable { onInstall() }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "Later",
-            color = palette.textTertiary,
-            fontSize = 12.sp,
-            modifier = Modifier.clickable { onDismiss() },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                color = palette.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            if (actionLabel != null) {
+                Text(
+                    actionLabel,
+                    color = Color.Black,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.success)
+                        .clickable { onAction() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            if (onDismiss != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Later",
+                    color = palette.textTertiary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clickable { onDismiss() },
+                )
+            }
+        }
+        if (progress != null) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
     }
 }

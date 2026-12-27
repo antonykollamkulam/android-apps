@@ -68,11 +68,23 @@ interface PinDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(pin: PinEntity): Long
 
-    @Query("UPDATE pins SET isHome = 0")
+    @Query("UPDATE pins SET isHome = 0, kind = CASE WHEN kind = 'HOME' THEN 'PIN' ELSE kind END")
     suspend fun clearHomeFlag()
 
-    @Query("UPDATE pins SET isHome = 1, isFavorite = 1 WHERE id = :id")
+    @Query("UPDATE pins SET isHome = 1, isFavorite = 1, kind = 'HOME' WHERE id = :id")
     suspend fun markAsHome(id: Long)
+
+    @androidx.room.Transaction
+    suspend fun setHomeAtomic(id: Long) {
+        clearHomeFlag()
+        markAsHome(id)
+    }
+
+    @androidx.room.Transaction
+    suspend fun upsertAsHomeAtomic(pin: PinEntity): Long {
+        clearHomeFlag()
+        return upsert(pin.copy(isHome = true, isFavorite = true, kind = "HOME"))
+    }
 
     @Query("UPDATE pins SET visited = :visited, visitedAtMs = :visitedAtMs WHERE id = :id")
     suspend fun setVisited(id: Long, visited: Boolean, visitedAtMs: Long?)
@@ -105,7 +117,7 @@ interface OfflineRegionDao {
     suspend fun upsert(region: OfflineRegionEntity)
 
     @Query("DELETE FROM offline_regions WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    suspend fun deleteById(id: String)
 }
 
 @Database(

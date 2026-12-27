@@ -297,10 +297,11 @@ data class EdgeAnchor(val edge: ScreenEdge, val fraction: Float)
 fun edgeAnchor(hit: ScreenHit, width: Float, height: Float, headingDeg: Double, bearingDeg: Double): EdgeAnchor {
     if (width <= 1f || height <= 1f) return EdgeAnchor(ScreenEdge.RIGHT, 0.5f)
     val delta = signedDeltaDegrees(headingDeg, bearingDeg)
-    if (abs(delta) >= 12.0 || hit.depthM <= 0.4) {
-        val frac = if (hit.depthM > 0.4) (hit.y / height).coerceIn(0.18f, 0.82f) else 0.48f
-        return if (delta < 0) EdgeAnchor(ScreenEdge.LEFT, frac) else EdgeAnchor(ScreenEdge.RIGHT, frac)
+    if (hit.depthM <= 0.4 || !hit.x.isFinite() || !hit.y.isFinite()) {
+        return if (delta < 0) EdgeAnchor(ScreenEdge.LEFT, 0.48f) else EdgeAnchor(ScreenEdge.RIGHT, 0.48f)
     }
+    if (hit.x < 0f) return EdgeAnchor(ScreenEdge.LEFT, (hit.y / height).coerceIn(0.18f, 0.82f))
+    if (hit.x > width) return EdgeAnchor(ScreenEdge.RIGHT, (hit.y / height).coerceIn(0.18f, 0.82f))
     return if (hit.y < 0f) EdgeAnchor(ScreenEdge.TOP, (hit.x / width).coerceIn(0.15f, 0.85f))
     else EdgeAnchor(ScreenEdge.BOTTOM, (hit.x / width).coerceIn(0.15f, 0.85f))
 }

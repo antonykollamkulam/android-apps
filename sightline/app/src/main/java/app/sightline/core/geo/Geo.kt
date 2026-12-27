@@ -282,3 +282,11 @@ fun slopePercent(horizontalM: Double, deltaAltM: Double): Int {
     if (!horizontalM.isFinite() || horizontalM < 1.0) return 0
     return ((deltaAltM / horizontalM) * 100.0).roundToInt()
 }
+
+fun formatLatLon(latitude: Double, longitude: Double, decimals: Int = 4): String {
+    if (!latitude.isFinite() || !longitude.isFinite()) return "—"
+    val latHem = if (latitude >= 0.0) "N" else "S"
+    val lonHem = if (longitude >= 0.0) "E" else "W"
+    val fmt = "%.${decimals.coerceIn(1, 6)}f°%s, %.${decimals.coerceIn(1, 6)}f°%s"
+    return String.format(Locale.US, fmt, abs(latitude), latHem, abs(longitude), lonHem)
+}

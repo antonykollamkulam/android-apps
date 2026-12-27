@@ -154,25 +154,30 @@ fun sample3dSightline(
     observer: LatLonHeight,
     target: LatLonHeight,
     los: LosResult,
-    steps: Int = 38,
+    steps: Int = 34,
 ): List<SightlineSample3D> {
     val totalDist = los.distanceM.coerceAtLeast(10.0)
     val targetApparentZ = target.elevationM - curvatureRefractionDropM(totalDist)
     val occluderDist = if (los.isHidden) (los.occluderDistanceM ?: totalDist) else Double.POSITIVE_INFINITY
 
-    // Place dots smoothly from ~30m in front of camera to target using slight geometric spacing
-    // so near dots don't bunch up and far dots remain crisp.
+    // A straight ray through camera optical center (0,0,0) mathematically collapses all 3D points
+    // onto 1 single screen pixel! Starting the 3D runway beam slightly below camera eye level
+    // and converging linearly to the target makes a genuine 3D receding trail whose solid -> hollow
+    // transition appears cleanly along the path at the exact occluding ridge distance.
+    val beamStartDropM = (totalDist * 0.018).coerceIn(2.2, 420.0)
     val result = ArrayList<SightlineSample3D>(steps)
-    val startD = min(35.0, totalDist * 0.05)
+    val startD = (totalDist * 0.045).coerceIn(8.0, 900.0).coerceAtMost(totalDist * 0.35)
     for (i in 1..steps) {
         val u = i.toDouble() / steps
         // Blend linear & squared spacing for pleasing 3D perspective rhythm
-        val f = 0.35 * u + 0.65 * u * u
+        val f = 0.30 * u + 0.70 * u * u
         val d = startD + (totalDist - startD) * f
-        val fracTotal = d / totalDist
+        val fracTotal = (d / totalDist).coerceIn(0.0, 1.0)
         val rayApparentZ = observer.elevationM + (targetApparentZ - observer.elevationM) * fracTotal
-        val elevDeg = kotlin.math.atan2(rayApparentZ - observer.elevationM, d).toDegrees()
-        val enu = sightlineEnu(los.bearingDeg, elevDeg, d)
+        val dz = (rayApparentZ - observer.elevationM) - beamStartDropM * (1.0 - fracTotal)
+        val elevDeg = kotlin.math.atan2(dz, d).toDegrees()
+        val slant = kotlin.math.hypot(d, dz).coerceAtLeast(1.0)
+        val enu = sightlineEnu(los.bearingDeg, elevDeg, slant)
         result += SightlineSample3D(
             enu = enu,
             distanceM = d,
@@ -208,12 +213,14 @@ fun raycastTerrain(
     val hitElev = dem.sample(hitLl.latitude, hitLl.longitude) ?: observer.elevationM
     val hitPoint = LatLonHeight(hitLl.latitude, hitLl.longitude, hitElev)
 
-    // Compute slope near the hit point along the ray direction
-    val behindLl = directGeodesic(observer.latLon, bearingDeg, (primaryDist - 30.0).coerceAtLeast(1.0))
-    val aheadLl = directGeodesic(observer.latLon, bearingDeg, primaryDist + 30.0)
+    // Compute slope near the hit point along the ray direction using exact span
+    val behindDist = (primaryDist - 30.0).coerceAtLeast(1.0)
+    val aheadDist = primaryDist + 30.0
+    val behindLl = directGeodesic(observer.latLon, bearingDeg, behindDist)
+    val aheadLl = directGeodesic(observer.latLon, bearingDeg, aheadDist)
     val eBehind = dem.sample(behindLl.latitude, behindLl.longitude) ?: hitElev
     val eAhead = dem.sample(aheadLl.latitude, aheadLl.longitude) ?: hitElev
-    val slope = slopePercent(60.0, eAhead - eBehind)
+    val slope = slopePercent((aheadDist - behindDist).coerceAtLeast(1.0), eAhead - eBehind)
 
     // Compute uncertainty spread from ±pitch error
     val dLow = marchRayToGround(observer, bearingDeg, elevationDeg - pitchUncertaintyDeg, dem, maxRangeM)
@@ -250,6 +257,13 @@ private fun marchRayToGround(
     if (elevationDeg > 55.0 || elevationDeg < -75.0) return null
     val tanE = tan(elevationDeg.toRadians())
 
+    fun effectiveClearance(distM: Double, groundM: Double): Double {
+        val rayZ = observer.elevationM + distM * tanE + curvatureRefractionDropM(distM)
+        val diff = rayZ - groundM
+        // Ignore tiny near-field DEM grid bumps (< 6 m) inside the first 60 m when looking upward
+        return if (distM < 60.0 && elevationDeg > -2.0) diff + 6.0 else diff
+    }
+
     // Start at 25 m (past immediate observer foot / 30m DEM cell quantization artifact!)
     var prevD = 25.0
     var prevDiff = Double.POSITIVE_INFINITY
@@ -259,10 +273,7 @@ private fun marchRayToGround(
         val ll = directGeodesic(observer.latLon, bearingDeg, d)
         val ground = dem.sample(ll.latitude, ll.longitude)
         if (ground != null) {
-            val rayZ = observer.elevationM + d * tanE + curvatureRefractionDropM(d)
-            val diff = rayZ - ground
-            // Ignore tiny near-field DEM grid bumps (< 6 m) inside the first 60 m when looking upward
-            val effectiveDiff = if (d < 60.0 && elevationDeg > -2.0) diff + 6.0 else diff
+            val effectiveDiff = effectiveClearance(d, ground)
 
             if (effectiveDiff <= 0.0) {
                 if (prevDiff <= 0.0 || !prevDiff.isFinite()) {
@@ -279,8 +290,7 @@ private fun marchRayToGround(
                         if (mGround == null) {
                             lo = mid
                         } else {
-                            val mRay = observer.elevationM + mid * tanE + curvatureRefractionDropM(mid)
-                            if (mRay - mGround <= 0.0) hi = mid else lo = mid
+                            if (effectiveClearance(mid, mGround) <= 0.0) hi = mid else lo = mid
                         }
                     }
                     return (lo + hi) * 0.5

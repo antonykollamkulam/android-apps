@@ -119,7 +119,8 @@ object Ephemeris {
         var altDeg = asin(sinAlt).toDegrees()
         // Topocentric parallax correction (~0.95° at horizon)
         val parallaxDeg = (6371.0 / distKm).toDegrees() * cos(altDeg.toRadians())
-        altDeg = altDeg - parallaxDeg + refractionDeg(altDeg)
+        val topoAlt = altDeg - parallaxDeg
+        altDeg = topoAlt + refractionDeg(topoAlt)
 
         val azRad = atan2(-sin(ha), tan(dec) * cos(latR) - sin(latR) * cos(ha))
         val azimuthDeg = wrap360(azRad.toDegrees())
@@ -207,7 +208,7 @@ object Ephemeris {
                     val f = (-0.25 - ps.elevationDeg) / (s.elevationDeg - ps.elevationDeg)
                     astroRise = t - stepMs + (f * stepMs).toLong()
                 }
-                if (ps.elevationDeg >= -0.25 && s.elevationDeg < -0.25 && astroSet == null) {
+                if (ps.elevationDeg >= -0.25 && s.elevationDeg < -0.25) {
                     val f = (-0.25 - ps.elevationDeg) / (s.elevationDeg - ps.elevationDeg)
                     astroSet = t - stepMs + (f * stepMs).toLong()
                 }
@@ -215,7 +216,7 @@ object Ephemeris {
                 if (ps.elevationDeg < 6.0 && s.elevationDeg >= 6.0 && goldenEndAm == null) {
                     goldenEndAm = t
                 }
-                if (ps.elevationDeg >= 6.0 && s.elevationDeg < 6.0 && goldenStartPm == null) {
+                if (ps.elevationDeg >= 6.0 && s.elevationDeg < 6.0) {
                     goldenStartPm = t
                 }
             }
@@ -226,7 +227,8 @@ object Ephemeris {
                     val f = (0.0 - pr) / (ridgeDiff - pr)
                     ridgeRise = t - stepMs + (f * stepMs).toLong()
                 }
-                if (pr >= 0.0 && ridgeDiff < 0.0 && ridgeSet == null) {
+                // Take the LAST downward crossing so a morning mountain spire doesn't report false sunset
+                if (pr >= 0.0 && ridgeDiff < 0.0) {
                     val f = (0.0 - pr) / (ridgeDiff - pr)
                     ridgeSet = t - stepMs + (f * stepMs).toLong()
                 }

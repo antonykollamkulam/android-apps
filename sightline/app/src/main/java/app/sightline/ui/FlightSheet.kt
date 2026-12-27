@@ -185,7 +185,8 @@ fun FlightSheetContent(state: UiState, vm: SightlineViewModel) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                matches.take(6).forEach { apt ->
+                val blockedIata = if (pickingOrigin) f.destination.iata else f.origin.iata
+                matches.filter { it.iata != blockedIata }.take(6).forEach { apt ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,6 +227,23 @@ fun FlightSheetContent(state: UiState, vm: SightlineViewModel) {
                 }
                 Text(advice.headline, color = palette.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
                 Text(advice.details, color = palette.textSecondary, fontSize = 12.sp)
+                // Departure time chips so user can check tomorrow morning / evening sun glare!
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Now", 3 to "+3h", 6 to "+6h", 12 to "+12h", 18 to "+18h").forEach { (hrs, lbl) ->
+                        val sel = f.departureOffsetHours == hrs
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (sel) palette.accent else palette.surfaceChip)
+                                .clickable { vm.setFlightDepartureOffsetHours(hrs) }
+                                .padding(vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(lbl, color = if (sel) Color.White else palette.textSecondary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 if (advice.leftLandmarks.isNotEmpty() || advice.rightLandmarks.isNotEmpty()) {
                     Text(
                         "Left (A): ${advice.leftLandmarks.take(3).joinToString(", ").ifBlank { "Open sky/sea" }}",
@@ -328,7 +346,7 @@ fun FlightSheetContent(state: UiState, vm: SightlineViewModel) {
                 }
                 f.upcomingAlerts.take(4).forEach { al ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(al.place.name, color = palette.textPrimary, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(al.place.name, color = palette.textPrimary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(
                             "${(al.closestDistanceM / 1000.0).roundToInt()} km · ${if (al.windowSide == WindowSide.LEFT) "L" else "R"} · ${al.etaMinutes}m",
                             color = palette.textSecondary,
@@ -362,34 +380,36 @@ fun FlightSheetContent(state: UiState, vm: SightlineViewModel) {
             }
         }
 
+        val compactPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = vm::toggleNightFlightMode, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.Nightlight, null, modifier = Modifier.size(16.dp), tint = if (f.nightFlightAntiGlare) palette.danger else palette.textSecondary)
-                Spacer(Modifier.width(5.dp))
-                Text(if (f.nightFlightAntiGlare) "Night HUD: ON" else "Night Anti-Glare", color = palette.textPrimary, fontSize = 11.5.sp)
+            OutlinedButton(onClick = vm::toggleNightFlightMode, modifier = Modifier.weight(1f), contentPadding = compactPad) {
+                Icon(Icons.Outlined.Nightlight, null, modifier = Modifier.size(15.dp), tint = if (f.nightFlightAntiGlare) palette.danger else palette.textSecondary)
+                Spacer(Modifier.width(4.dp))
+                Text(if (f.nightFlightAntiGlare) "Night HUD: ON" else "Night Anti-Glare", color = palette.textPrimary, fontSize = 11.5.sp, maxLines = 1)
             }
-            OutlinedButton(onClick = { vm.lockWindowSeatGyro() }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(16.dp), tint = palette.accentBright)
-                Spacer(Modifier.width(5.dp))
-                Text("Window Gyro Lock", color = palette.textPrimary, fontSize = 11.5.sp)
+            OutlinedButton(onClick = { vm.lockWindowSeatGyro() }, modifier = Modifier.weight(1f), contentPadding = compactPad) {
+                Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(15.dp), tint = palette.accentBright)
+                Spacer(Modifier.width(4.dp))
+                Text("Window Gyro Lock", color = palette.textPrimary, fontSize = 11.5.sp, maxLines = 1)
             }
         }
 
         // 7. LAUNCH / EXIT FLIGHT MODE
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (f.active) {
-                OutlinedButton(onClick = { vm.exitFlightMode(); vm.closeSheet() }, modifier = Modifier.weight(1f)) {
-                    Text("Exit Flight Mode", color = palette.danger, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { vm.exitFlightMode(); vm.closeSheet() }, modifier = Modifier.weight(1f), contentPadding = compactPad) {
+                    Text("Exit Flight Mode", color = palette.danger, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Button(
                 onClick = vm::startFlightMode,
                 modifier = Modifier.weight(1.3f),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                contentPadding = compactPad,
             ) {
-                Icon(Icons.Outlined.Flight, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (f.active) "Return to Window View" else "Start Window-Seat View", color = Color.White, fontWeight = FontWeight.Bold)
+                Icon(Icons.Outlined.Flight, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(if (f.active) "Return to Window View" else "Start Window-Seat View", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Spacer(Modifier.height(6.dp))

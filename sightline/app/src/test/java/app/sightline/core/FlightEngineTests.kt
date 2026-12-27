@@ -85,4 +85,47 @@ class FlightEngineTests {
         assertEquals("DXB", WorldAviationCatalog.searchAirports("Dubai").first().iata)
         assertEquals("BLR", WorldAviationCatalog.searchAirports("Bengaluru").first().iata)
     }
+
+    @Test
+    fun daytimeFlightIsNeverLabeledNightFlight() {
+        val cok = WorldAviationCatalog.byIata("COK")!!
+        val del = WorldAviationCatalog.byIata("DEL")!!
+        // 2026-06-21 06:30 UTC = 12:00 IST (bright midday sun across India!)
+        val middayUtcMs = 1_782_023_400_000L
+        val advice = FlightEngine.recommendWindowSeat(
+            origin = cok,
+            destination = del,
+            departureMillis = middayUtcMs,
+            landmarks = WorldAviationCatalog.aerialLandmarks,
+            homePlace = null,
+        )
+        assertTrue(
+            "Midday flight must NOT be labeled 'Night flight'! Got: ${advice.details}",
+            !advice.details.contains("Night flight", ignoreCase = true),
+        )
+    }
+
+    @Test
+    fun computeWindowLandmarksDoesNotShadowInRangeDuplicateWithOutOfRangeCandidate() {
+        val cok = WorldAviationCatalog.byIata("COK")!!
+        val trv = WorldAviationCatalog.byIata("TRV")!!
+        val pose = FlightEngine.computeFlightPose(cok, trv, progressFraction = 0.25, windowSide = WindowSide.LEFT)
+        val farFake = IndexedPlace("far", "Pezhathamavu", "Far duplicate", 35.0, 139.0, 100.0, PlaceKind.PLACE)
+        val nearReal = IndexedPlace("near", "Pezhathamavu", "Home", Canon.HOME_LAT, Canon.HOME_LON, 132.0, PlaceKind.HOME, isHome = true)
+        val visible = FlightEngine.computeWindowLandmarks(pose, listOf(farFake, nearReal))
+        assertTrue("In-range landmark must not be shadowed by out-of-range duplicate!", visible.any { it.place.id == "near" })
+    }
+
+    @Test
+    fun sphericalPassingAlertWorksOverLongRoute() {
+        val del = WorldAviationCatalog.byIata("DEL")!!
+        val lhr = WorldAviationCatalog.byIata("LHR")!!
+        val pose = FlightEngine.computeFlightPose(del, lhr, progressFraction = 0.35, windowSide = WindowSide.LEFT)
+        val dxb = WorldAviationCatalog.byIata("DXB")!!
+        val dxbPlace = IndexedPlace("dxb", "Dubai", "Hub", dxb.latitude, dxb.longitude, 10.0, PlaceKind.PLACE)
+        val alert = FlightEngine.computePassingAlert(pose, dxbPlace)
+        assertTrue("Cross-track distance should be finite and positive", alert.closestDistanceM.isFinite() && alert.closestDistanceM > 0.0)
+        // Flying NW from DEL to LHR, Dubai is to the south-west (LEFT window)
+        assertEquals(WindowSide.LEFT, alert.windowSide)
+    }
 }
