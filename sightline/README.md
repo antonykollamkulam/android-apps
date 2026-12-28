@@ -61,3 +61,49 @@ Only part of the source is included, in [`source-partial/`](source-partial/): fi
 ## Credits
 
 Terrain and place data and photos are credited in the app's Settings screen: SRTM, OpenStreetMap contributors, OpenFreeMap, MapLibre, and Wikimedia Commons.
+
+## Version history
+
+Newest first.
+
+### v2.0.3 (27 December 2026)
+
+- **New:** the Moon's path across the sky is drawn as a dashed line; departure-time buttons (Now, +3h, +6h, +12h, +18h) for the flight seat advice; a list of downloaded offline areas in Settings with "Fly to region" and "Remove region"; peak names shown on the photo preview before export; N/S/E/W labels on the radar map; "Tilt up" / "Tilt down" guidance; help to grant Camera or Location again if it was denied; the Back button closes panels instead of closing the app; the update banner moved to the bottom and shows download progress.
+- **Fixes:** the 3D dotted line to the target, tapping peak labels, ridges showing in Flight Mode, ridge lines crossing North, search spelling variations, shared map links, GPX import, GPS fixes, Gyro Hold horizon, the Magnetic North setting shifting the AR view, ridge-aware sunset, Flight Mode seat advice, Sun/Moon alignment, landscape snapshots, S/W coordinates, sideways gallery photos, the updater, and many small stability fixes.
+- Download: [Sightline-v2.0.3.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.3/Sightline-v2.0.3.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.3))
+
+### v2.0.2 (25 December 2026)
+
+- Teleport and Lift Over now switch to a full 3D mountain world, with a sky that follows the Sun (day, golden hour, or starry night).
+- The live camera view shows three high-contrast ridge lines: near hills, middle ridges and the far skyline.
+- Peak labels avoid overlapping each other and the target card, including with large text.
+- Lift Over uses a bigger safety margin over the ridge, and the altitude boost goes up to 4,000 m.
+- Download: [Sightline-v2.0.2.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.2/Sightline-v2.0.2.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.2))
+
+### v2.0.1 (24 December 2026)
+
+- Fixed the built-in terrain data being read with its rows and columns swapped.
+- Fixed direction tracking when the phone is turned to landscape.
+- Starts in live GPS mode instead of showing the app as if it were at a virtual viewpoint.
+- The turn card is no longer shown when you are standing at the target.
+- Cleaner view: one thin skyline line over the live camera, fewer labels, one combined GPS and elevation pill, and the search bar hidden in landscape while the target card is showing.
+- The mini radar and the panorama overlay now start switched off.
+- Download: [Sightline-v2.0.1.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.1/Sightline-v2.0.1.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.1))
+
+### v2.0.0 (23 December 2026)
+
+- Major update: mountain skyline lines drawn over the camera with a slider to a full offline panorama, and labels for the peaks, places and pins in view.
+- One-tap **Home** with a 3D dotted line to your Home pin.
+- **Lift Over Ridge**, altitude boost, **Virtual Teleport** to another viewpoint, and Touch-Pan to look around by dragging.
+- Telescope zoom, 360° viewshed radar and map, and Sun and Moon paths with a time slider and ridge-aware sunrise and sunset.
+- More ways to fix the compass: drag-to-align skyline, Sun, Moon or known peak, magnetic interference warning, and 3D Gyro Hold.
+- AR snapshots, 360° panorama export, labelling mountains in photos from the gallery, Google Maps sharing, summit log, and GPX backup of pins.
+- Worldwide terrain and places, display modes (Dark Glass, Sunlight, Night Red), and Airplane Window (Flight) Mode.
+- Accuracy fixes compared with v1.0.2, and a new in-app auto-updater.
+- Tidier side buttons: a 3-button dock with a tools drawer.
+- Download: [Sightline-v2.0.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.0/Sightline-v2.0.0.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.0))
+
+### v1.0.2 (21 December 2026)
+
+- First Sightline version published on GitHub. Point your phone at the landscape and see where a place, peak or saved pin is, with its distance, bearing and elevation.
+- Download: [Sightline-v1.0.2.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v1.0.2/Sightline-v1.0.2.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v1.0.2))
