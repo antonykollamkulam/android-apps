@@ -24,13 +24,13 @@ Sightline turns your phone's camera into a viewfinder for places. Search for a p
 
 - Android 12 (API 31) or newer.
 - Camera, location and compass sensors.
-- About 81 MB download.
+- About 51 MB download.
 
 ## Download
 
-**[Download Sightline-v1.0.2.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v1.0.2/Sightline-v1.0.2.apk)** (version 1.0.2, versionCode 3, 81,445,895 bytes)
+**[Download Sightline-v2.0.3.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.3/Sightline-v2.0.3.apk)** (version 2.0.3, 51,269,438 bytes)
 
-Release page: [Sightline v1.0.2](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v1.0.2)
+Release page: [Sightline v2.0.3](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.3)
 
 SHA-256: `b13dc106244f348f3651b1c10f42b3105f30ca71910cf83634c4249e7fd9f534`
 
@@ -101,9 +101,4 @@ Newest first.
 - Worldwide terrain and places, display modes (Dark Glass, Sunlight, Night Red), and Airplane Window (Flight) Mode.
 - Accuracy fixes compared with v1.0.2, and a new in-app auto-updater.
 - Tidier side buttons: a 3-button dock with a tools drawer.
-- Download: [Sightline-v2.0.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.0/Sightline-v2.0.0.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.0))
-
-### v1.0.2 (21 December 2026)
-
-- First Sightline version published on GitHub. Point your phone at the landscape and see where a place, peak or saved pin is, with its distance, bearing and elevation.
-- Download: [Sightline-v1.0.2.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v1.0.2/Sightline-v1.0.2.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v1.0.2))
+- Download: [Sightline-v2.0.0.apk](https://github.com/antonykollamkulam/android-apps/releases/d
