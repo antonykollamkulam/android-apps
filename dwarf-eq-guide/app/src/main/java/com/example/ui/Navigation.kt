@@ -23,11 +23,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.BuildConfig
+import com.example.astro.CelestialObject
+import com.example.dwarf.ConnectionPhase
+import com.example.dwarf.DwarfBleDiscovery
+import com.example.dwarf.DwarfProtocol
+import com.example.dwarf.DwarfWsClient
 import com.example.net.AppUpdater
 import com.example.net.UpdateState
 import com.example.ui.screens.ConnectScreen
 import com.example.ui.screens.EQAlignmentScreen
 import com.example.ui.screens.TrackingScreen
+import com.example.ui.theme.SuccessGreen
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -58,10 +64,16 @@ fun DwarfAppNavigation(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val updater = remember(context) { AppUpdater(context.applicationContext) }
+    val dwarfWs = remember { DwarfWsClient() }
+    val dwarfState by dwarfWs.state.collectAsState()
+
+    DisposableEffect(dwarfWs) {
+        onDispose { dwarfWs.disconnect(silent = true) }
+    }
 
     var observerLocation by remember { mutableStateOf<ObserverLocation?>(null) }
     var locationBusy by remember { mutableStateOf(false) }
-    var detectedDeviceName by remember { mutableStateOf<String?>(null) }
+    var bleDiscovery by remember { mutableStateOf<DwarfBleDiscovery?>(null) }
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     var showUpdateDialog by remember { mutableStateOf(false) }
 
@@ -89,7 +101,6 @@ fun DwarfAppNavigation(
         }
     }
 
-    // Automatic non-intrusive update check + initial GPS read on launch
     LaunchedEffect(Unit) {
         refreshGpsLocation()
         updateState = updater.checkForUpdate()
@@ -109,10 +120,24 @@ fun DwarfAppNavigation(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
+                        val sub = when (dwarfState.phase) {
+                            ConnectionPhase.CONNECTED -> buildString {
+                                append("Dwarf 3 Connected")
+                                dwarfState.batteryPercent?.let { append(" • $it%") }
+                                when (dwarfState.bodyMode) {
+                                    DwarfProtocol.BodyMode.EQ_MODE -> append(" • EQ")
+                                    DwarfProtocol.BodyMode.AZI_MODE -> append(" • Alt-Az")
+                                    else -> {}
+                                }
+                            }
+                            ConnectionPhase.CONNECTING -> "Connecting to Dwarf 3..."
+                            else -> "v${BuildConfig.VERSION_NAME} • Offline"
+                        }
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
+                            text = sub,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (dwarfState.phase == ConnectionPhase.CONNECTED) SuccessGreen
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
@@ -195,12 +220,15 @@ fun DwarfAppNavigation(
                 ConnectScreen(
                     observerLocation = observerLocation,
                     locationBusy = locationBusy,
-                    detectedDeviceName = detectedDeviceName,
+                    bleDiscovery = bleDiscovery,
+                    dwarfState = dwarfState,
                     onRefreshGps = { refreshGpsLocation() },
                     onSetManualLocation = { lat, lon ->
                         observerLocation = ObserverLocation(lat, lon, 0.0, isManual = true)
                     },
-                    onDeviceDetected = { name -> detectedDeviceName = name },
+                    onBleDiscovered = { discovery -> bleDiscovery = discovery },
+                    onConnectWs = { host -> dwarfWs.connect(host) },
+                    onDisconnectWs = { dwarfWs.disconnect() },
                     onStartAlignment = {
                         navController.navigate(Screen.EQAlignment.route) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -213,6 +241,23 @@ fun DwarfAppNavigation(
             composable(Screen.EQAlignment.route) {
                 EQAlignmentScreen(
                     observerLocation = observerLocation,
+                    dwarfState = dwarfState,
+                    onStartEqSolve = {
+                        val loc = observerLocation
+                        val lat = loc?.latitude ?: 28.61
+                        val lon = loc?.longitude ?: 77.21
+                        scope.launch { dwarfWs.startEqSolving(latDeg = lat, lonDeg = lon) }
+                    },
+                    onStopEqSolve = {
+                        scope.launch { dwarfWs.stopEqSolving() }
+                    },
+                    onGoToConnect = {
+                        navController.navigate(Screen.Connect.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onAlignmentComplete = {
                         navController.navigate(Screen.Tracking.route) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -226,8 +271,26 @@ fun DwarfAppNavigation(
                 TrackingScreen(
                     observerLocation = observerLocation,
                     locationBusy = locationBusy,
+                    dwarfState = dwarfState,
                     updateState = updateState,
                     onRefreshGps = { refreshGpsLocation() },
+                    onGotoTarget = { target: CelestialObject ->
+                        val loc = observerLocation
+                        val lat = loc?.latitude ?: 28.61
+                        val lon = loc?.longitude ?: 77.21
+                        scope.launch {
+                            dwarfWs.startOneClickGotoDso(
+                                targetName = target.name,
+                                raHours = target.raHours,
+                                decDeg = target.decDeg,
+                                latDeg = lat,
+                                lonDeg = lon
+                            )
+                        }
+                    },
+                    onStopGoto = {
+                        scope.launch { dwarfWs.stopGoto() }
+                    },
                     onOpenUpdateDialog = { showUpdateDialog = true }
                 )
             }

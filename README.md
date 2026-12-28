@@ -6,7 +6,7 @@ Free Android apps by Antony Mathew. Each app has its own folder with details and
 |---|---|---|
 | [Little Grandmaster](little-grandmaster/) | Offline chess learning app for children: lessons, puzzles, games against the computer, and a Grown-ups area. | [Little Grandmaster v3.2.3 APK](https://github.com/antonykollamkulam/android-apps/releases/download/little-grandmaster-v3.2.3/Little-Grandmaster-v3.2.3-release.apk) (Android 7.0+) |
 | [Sightline](sightline/) | Point your phone at the landscape and see where a place, peak or saved pin is, with distance, bearing and elevation. | [Sightline v1.0.2 APK](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v1.0.2/Sightline-v1.0.2.apk) (Android 12+) |
-| [Dwarf EQ Guide](dwarf-eq-guide/) | Real-sensor EQ wedge inclinometer, True North/South compass, live Alt/Az Dwarf 3 target planner, Night Vision mode, and in-app auto-updater. | [Dwarf EQ Guide v2.0.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v2.0.0/Dwarf-EQ-Guide-v2.0.0.apk) (Android 7.0+) |
+| [Dwarf EQ Guide](dwarf-eq-guide/) | Connects to Dwarf 3 over Wi-Fi/BLE for live plate-solved EQ polar alignment, DSO GoTo, phone wedge inclinometer/compass, Night Vision mode, and auto-updates. | [Dwarf EQ Guide v2.0.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v2.0.0/Dwarf-EQ-Guide-v2.0.0.apk) (Android 7.0+) |
 | [Tailspin](tailspin/) | Phone control app, similar to Freefall but for the phone: reads the screen and taps and types for you, and asks before anything that sends, posts, deletes or pays. In development. | [Tailspin 1.5.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/tailspin-v1.5.0/Tailspin-1.5.0.apk) (Android 11+) |
 
 Also here: [Ask Trading](skills/), assistant skills for trading and NSE research, plus one for astrophotography processing. Download all 16 skills and 6 helper scripts as one zip: [ask-trading-v1.1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.1.0/ask-trading-v1.1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.1.0)).
@@ -32,7 +32,7 @@ Point your phone. Find the place. Search for a place, peak or saved pin, point t
 
 ## Dwarf EQ Guide
 
-Equatorial setup guide for the Dwarf 3 smart telescope with a live wedge-tilt inclinometer, declination-corrected True North/South compass, real-time Alt/Az deep-sky target planner (22 targets with Duo-Band/VIS filter recipes), Night Vision Red mode, and an in-app GitHub Releases auto-updater.
+Connects directly to your Dwarf 3 smart telescope over Wi-Fi/BLE for real hardware plate-solved EQ polar alignment (showing exact Azimuth/Altitude knob corrections) and One-Click DSO GoTo, alongside a live phone wedge-tilt inclinometer, True North/South compass, real-time Alt/Az 22-target planner, Night Vision Red mode, and an in-app GitHub Releases auto-updater.
 
 **[Download Dwarf-EQ-Guide-v2.0.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v2.0.0/Dwarf-EQ-Guide-v2.0.0.apk)** (version 2.0.0, Android 7.0+)
 

@@ -20,9 +20,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.astro.AstronomyEngine
+import com.example.astro.CelestialObject
 import com.example.astro.RankedTarget
 import com.example.astro.TargetCategory
 import com.example.astro.VisibilityBand
+import com.example.dwarf.ConnectionPhase
+import com.example.dwarf.DwarfLiveState
 import com.example.net.UpdateState
 import com.example.ui.ObserverLocation
 import com.example.ui.theme.SuccessGreen
@@ -36,8 +39,11 @@ import java.util.Locale
 fun TrackingScreen(
     observerLocation: ObserverLocation?,
     locationBusy: Boolean,
+    dwarfState: DwarfLiveState,
     updateState: UpdateState,
     onRefreshGps: () -> Unit,
+    onGotoTarget: (CelestialObject) -> Unit,
+    onStopGoto: () -> Unit,
     onOpenUpdateDialog: () -> Unit
 ) {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -45,7 +51,6 @@ fun TrackingScreen(
     var onlyVisibleNow by remember { mutableStateOf(true) }
     var selectedTargetId by remember { mutableStateOf<String?>(null) }
 
-    // Live-updating clock every 30 seconds so altitudes & Local Sidereal Time stay current
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L)
@@ -67,14 +72,44 @@ fun TrackingScreen(
         }
     }
 
+    val dwarfConnected = dwarfState.phase == ConnectionPhase.CONNECTED
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 16.dp)
     ) {
-        // Real GitHub Releases update banner (only shown when a real newer release is found)
         AppUpdateBanner(updateState = updateState, onAction = onOpenUpdateDialog)
+
+        // Live GoTo status banner when slewing or centering a target
+        AnimatedVisibility(visible = dwarfState.gotoRunning || !dwarfState.gotoStatusMessage.isNullOrBlank()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dwarfState.gotoRunning) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Text(
+                        text = dwarfState.gotoStatusMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (dwarfState.gotoRunning) {
+                        TextButton(onClick = onStopGoto) {
+                            Text("Stop")
+                        }
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -88,7 +123,6 @@ fun TrackingScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Filter chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,9 +187,12 @@ fun TrackingScreen(
                     CelestialObjectCard(
                         ranked = item,
                         isSelected = selectedTargetId == item.target.id,
+                        dwarfConnected = dwarfConnected,
+                        gotoRunning = dwarfState.gotoRunning,
                         onSelectClick = {
                             selectedTargetId = if (selectedTargetId == item.target.id) null else item.target.id
-                        }
+                        },
+                        onGotoClick = { onGotoTarget(item.target) }
                     )
                 }
             }
@@ -280,7 +317,10 @@ private fun SiteClockCard(
 private fun CelestialObjectCard(
     ranked: RankedTarget,
     isSelected: Boolean,
-    onSelectClick: () -> Unit
+    dwarfConnected: Boolean,
+    gotoRunning: Boolean,
+    onSelectClick: () -> Unit,
+    onGotoClick: () -> Unit
 ) {
     val obj = ranked.target
     val pos = ranked.position
@@ -367,6 +407,17 @@ private fun CelestialObjectCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                if (dwarfConnected && pos.altitudeDeg > 0.0) {
+                    Button(
+                        onClick = onGotoClick,
+                        enabled = !gotoRunning,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    ) {
+                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Slew & GoTo ${obj.catalog} on Dwarf 3")
+                    }
+                }
             }
         }
     }

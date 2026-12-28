@@ -1,7 +1,7 @@
-Dwarf EQ Guide helps you set up your Dwarf 3 smart telescope in equatorial (EQ) mode and plan tonight's deep-sky imaging session.
+Dwarf EQ Guide connects directly to your Dwarf 3 smart telescope over Wi-Fi/BLE for real equatorial (EQ) polar alignment, wedge setup, and live deep-sky target GoTo.
 
-- Live Wedge Inclinometer: measures your phone's exact tilt angle against your GPS latitude (|lat|°) with lateral level guidance.
-- Declination-Corrected Compass: points your wedge axis toward True North (Polaris) in the Northern Hemisphere or True South (Sigma Octantis) in the Southern Hemisphere, with low-latitude alignment hints.
-- Live Target Planner: computes real-time Local Sidereal Time, Altitude, and Azimuth for 22 prime Dwarf 3 deep-sky targets, with Duo-Band vs VIS filter and exposure recommendations.
-- Night Vision Red Mode: preserves dark adaptation at the telescope.
-- Built-in GitHub Releases Auto-Updater: checks for new versions and verifies SHA-256 checksums before installing.
+- Real Dwarf 3 Wi-Fi & BLE Connection: auto-discovers your Dwarf 3 IP via Bluetooth LE (or AP 192.168.88.1), connects to port 9900, syncs time/timezone, and monitors live battery % and mount mode.
+- Live Hardware EQ Polar Solving: triggers Dwarf 3 plate-solved EQ alignment (CMD 11018), plots exact Azimuth & Altitude error on a live reticle, and gives step-by-step knob turn guidance until <= 0.5 deg.
+- One-Click DSO GoTo: slew and plate-solve directly to any above-horizon target in the 22-object Dwarf 3 catalog.
+- Phone Wedge Inclinometer & True North/South Compass: rough-align your wedge angle (|lat| deg) and heading (Polaris / Sigma Octantis) with magnetic declination correction.
+- Night Vision Red Mode & In-App Auto-Updater: dark-adapted red UI and SHA-256 verified GitHub Releases updates.
