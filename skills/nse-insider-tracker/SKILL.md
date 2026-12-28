@@ -1,5 +1,5 @@
 ---
-name: NSE Insider Tracker
+name: nse-insider-tracker
 description: >-
   When the user asks to track insider buying or selling, promoter transactions,
   pledge changes, SAST filings, or bulk and block deals in NSE/Indian stocks.

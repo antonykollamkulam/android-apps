@@ -6,14 +6,14 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,112 +23,484 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.astro.AstronomyEngine
+import com.example.sensors.AlignmentSensorManager
+import com.example.sensors.AlignmentSensorReading
+import com.example.ui.ObserverLocation
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.WarningAmber
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun EQAlignmentScreen(onAlignmentComplete: () -> Unit) {
+fun EQAlignmentScreen(
+    observerLocation: ObserverLocation?,
+    onAlignmentComplete: () -> Unit
+) {
+    val context = LocalContext.current
     val cameraPermissionState = rememberPermissionState(permission = Manifest.permission.CAMERA)
+    var step by remember { mutableIntStateOf(1) } // 1: Wedge Tilt, 2: True North/South, 3: Camera & Polar Check, 4: Ready
+    var showCameraBackground by remember { mutableStateOf(false) }
 
-    if (cameraPermissionState.status.isGranted) {
-        AlignmentContent(onAlignmentComplete)
-    } else {
+    val lat = observerLocation?.latitude ?: 28.61
+    val lon = observerLocation?.longitude ?: 77.21
+    val polar = remember(lat) { AstronomyEngine.polarTargetForLatitude(lat) }
+
+    var sensorReading by remember { mutableStateOf(AlignmentSensorReading()) }
+    val sensorManager = remember(context) {
+        AlignmentSensorManager(context) { reading -> sensorReading = reading }
+    }
+
+    LaunchedEffect(lat, lon, observerLocation?.altitudeMeters) {
+        sensorManager.updateLocation(lat, lon, observerLocation?.altitudeMeters ?: 0.0)
+    }
+
+    DisposableEffect(sensorManager) {
+        sensorManager.start()
+        onDispose { sensorManager.stop() }
+    }
+
+    val tiltError = sensorReading.tiltDeg - polar.targetTiltDeg
+    val tiltLocked = sensorReading.hasAccelerometer && abs(tiltError) <= 1.2
+    val azDelta = AstronomyEngine.shortestAngleDelta(sensorReading.trueAzimuthDeg, polar.targetAzimuthDeg)
+    val azLocked = sensorReading.hasCompass && abs(azDelta) <= 4.0
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (step == 3 && showCameraBackground && cameraPermissionState.status.isGranted) {
+            CameraPreviewBox()
+            PolarReticleOverlay(polar.guideStar)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.CameraAlt,
-                contentDescription = "Camera Permission",
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(64.dp).padding(bottom = 16.dp)
-            )
-            Text(
-                text = "Camera Required",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            Text(
-                text = "We need camera access to display real-time star-field verification for Polar Alignment.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
-            Button(onClick = { cameraPermissionState.launchPermissionRequest() }) {
-                Text("Grant Camera Access")
+            // Step indicator bar
+            StepProgressHeader(currentStep = step, onSelectStep = { step = it })
+
+            when (step) {
+                1 -> {
+                    WedgeTiltCard(
+                        targetTilt = polar.targetTiltDeg,
+                        currentTilt = sensorReading.tiltDeg,
+                        rollDeg = sensorReading.rollDeg,
+                        hasSensor = sensorReading.hasAccelerometer,
+                        tiltLocked = tiltLocked,
+                        tiltError = tiltError,
+                        lowLatHint = polar.lowLatitudeHint
+                    )
+                    StepActionRow(
+                        primaryText = "Next: Point ${if (polar.isNorthernHemisphere) "North" else "South"}",
+                        onPrimary = { step = 2 }
+                    )
+                }
+
+                2 -> {
+                    CompassAlignmentCard(
+                        poleName = polar.poleName,
+                        guideStar = polar.guideStar,
+                        targetAz = polar.targetAzimuthDeg,
+                        currentAz = sensorReading.trueAzimuthDeg,
+                        declinationDeg = sensorReading.declinationDeg,
+                        deltaDeg = azDelta,
+                        hasCompass = sensorReading.hasCompass,
+                        azLocked = azLocked
+                    )
+                    StepActionRow(
+                        secondaryText = "Back",
+                        onSecondary = { step = 1 },
+                        primaryText = "Next: Polar Check",
+                        onPrimary = { step = 3 }
+                    )
+                }
+
+                3 -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Step 3: Dwarf 3 EQ Polar Calibration",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "1. Mount Dwarf 3 on the wedge with the base tilted to ${String.format(Locale.US, "%.1f°", polar.targetTiltDeg)} and lens facing ${polar.compassDirection}.\n" +
+                                    "2. Open the official DWARFLAB app → EQ Alignment → Start Calibration.\n" +
+                                    "3. Dwarf 3 takes 3 plate-solved frames and reports exact Altitude (Up/Down) and Azimuth (Left/Right) turn adjustments.\n" +
+                                    "4. Adjust your wedge knobs until polar error is under 1° (ideal < 0.5°).",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Camera Sky Reticle Overlay",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Switch(
+                                    checked = showCameraBackground && cameraPermissionState.status.isGranted,
+                                    onCheckedChange = { enable ->
+                                        if (enable && !cameraPermissionState.status.isGranted) {
+                                            cameraPermissionState.launchPermissionRequest()
+                                            showCameraBackground = true
+                                        } else {
+                                            showCameraBackground = enable
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (showCameraBackground && cameraPermissionState.status.isGranted) {
+                        Spacer(modifier = Modifier.height(180.dp))
+                    }
+
+                    StepActionRow(
+                        secondaryText = "Back",
+                        onSecondary = { step = 2 },
+                        primaryText = "Mark EQ Aligned",
+                        onPrimary = { step = 4 }
+                    )
+                }
+
+                4 -> {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Aligned",
+                                tint = SuccessGreen,
+                                modifier = Modifier.size(56.dp)
+                            )
+                            Text(
+                                text = "EQ Setup Ready!",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "Wedge angle %.1f° • %s (%s)\nRecommended EQ settings: 60s exposure, Gain 60, Duo-Band filter for emission nebulae.",
+                                    polar.targetTiltDeg,
+                                    polar.compassDirection,
+                                    polar.guideStar
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    StepActionRow(
+                        secondaryText = "Re-check",
+                        onSecondary = { step = 1 },
+                        primaryText = "Open Tonight's Targets",
+                        onPrimary = onAlignmentComplete
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun AlignmentContent(onAlignmentComplete: () -> Unit) {
-    var step by remember { mutableStateOf(1) } // 1: Rough Alignment, 2: Plate Solving, 3: Success
-    val coroutineScope = rememberCoroutineScope()
+private fun StepProgressHeader(currentStep: Int, onSelectStep: (Int) -> Unit) {
+    val labels = listOf("1. Wedge", "2. North/South", "3. Polar", "4. Ready")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        labels.forEachIndexed { idx, label ->
+            val stepNum = idx + 1
+            val active = stepNum == currentStep
+            val completed = stepNum < currentStep
+            FilterChip(
+                selected = active || completed,
+                onClick = { onSelectStep(stepNum) },
+                label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Camera Preview Background
-        CameraPreviewBox()
+@Composable
+private fun WedgeTiltCard(
+    targetTilt: Double,
+    currentTilt: Double,
+    rollDeg: Double,
+    hasSensor: Boolean,
+    tiltLocked: Boolean,
+    tiltError: Double,
+    lowLatHint: String?
+) {
+    val statusColor = when {
+        !hasSensor -> MaterialTheme.colorScheme.onSurfaceVariant
+        tiltLocked -> SuccessGreen
+        abs(tiltError) <= 4.0 -> WarningAmber
+        else -> MaterialTheme.colorScheme.error
+    }
 
-        // Overlays
-        when (step) {
-            1 -> {
-                RoughAlignmentOverlay()
-                AlignmentControls(
-                    title = "Rough Alignment",
-                    subtitle = "Manually point Dwarf 3 near Polaris using the mount controls.",
-                    buttonText = "Start Plate Solving",
-                    onAction = { step = 2 }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Step 1: Set EQ Wedge Angle",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Place the phone flat against the tilted face of your EQ wedge (portrait orientation).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Live inclinometer gauge
+            Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                val center = Offset(size.width / 2f, size.height * 0.85f)
+                val radius = minOf(size.width * 0.4f, size.height * 0.72f)
+                // Base horizon line
+                drawLine(
+                    color = Color.Gray.copy(alpha = 0.5f),
+                    start = Offset(center.x - radius, center.y),
+                    end = Offset(center.x + radius, center.y),
+                    strokeWidth = 2.dp.toPx()
+                )
+                // Target angle dashed ray
+                val tRad = Math.toRadians(targetTilt)
+                drawLine(
+                    color = Color(0xFF64FFDA),
+                    start = center,
+                    end = Offset(
+                        (center.x + radius * cos(tRad)).toFloat(),
+                        (center.y - radius * sin(tRad)).toFloat()
+                    ),
+                    strokeWidth = 3.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                )
+                // Current phone tilt ray
+                val cRad = Math.toRadians(currentTilt)
+                drawLine(
+                    color = statusColor,
+                    start = center,
+                    end = Offset(
+                        (center.x + radius * cos(cRad)).toFloat(),
+                        (center.y - radius * sin(cRad)).toFloat()
+                    ),
+                    strokeWidth = 4.dp.toPx()
+                )
+                drawCircle(color = statusColor, radius = 6.dp.toPx(), center = center)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MetricColumn("Target Tilt", String.format(Locale.US, "%.1f°", targetTilt), MaterialTheme.colorScheme.primary)
+                MetricColumn(
+                    "Phone Tilt",
+                    if (hasSensor) String.format(Locale.US, "%.1f°", currentTilt) else "No sensor",
+                    statusColor
+                )
+                MetricColumn(
+                    "Side Level",
+                    if (hasSensor) String.format(Locale.US, "%+.1f°", rollDeg) else "--",
+                    if (abs(rollDeg) <= 1.5) SuccessGreen else WarningAmber
                 )
             }
-            2 -> {
-                PlateSolvingOverlay()
-                AlignmentControls(
-                    title = "Automated Polar Alignment",
-                    subtitle = "Solving star-field... calculating correction vectors...",
-                    buttonText = "Solving...",
-                    enabled = false,
-                    onAction = {}
-                )
-                LaunchedEffect(Unit) {
-                    delay(3000) // Simulate plate solving
-                    step = 3
-                }
+
+            val guidance = when {
+                !hasSensor -> "Accelerometer unavailable on this device — use your wedge's printed scale to set ${String.format(Locale.US, "%.1f°", targetTilt)}."
+                tiltLocked -> "LOCKED! Wedge angle matches your latitude within ±1.2°."
+                tiltError > 0 -> String.format(Locale.US, "Tilt DOWN by %.1f°", abs(tiltError))
+                else -> String.format(Locale.US, "Tilt UP by %.1f°", abs(tiltError))
             }
-            3 -> {
-                FineAlignmentOverlay(onTargetReached = { step = 4 })
-                AlignmentControls(
-                    title = "Fine Adjustment",
-                    subtitle = "Adjust altitude and azimuth knobs to center the reticle.",
-                    buttonText = "Confirm Alignment",
-                    onAction = { step = 4 }
+            Text(
+                text = guidance,
+                style = MaterialTheme.typography.titleSmall,
+                color = statusColor,
+                fontWeight = FontWeight.Bold
+            )
+
+            lowLatHint?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompassAlignmentCard(
+    poleName: String,
+    guideStar: String,
+    targetAz: Double,
+    currentAz: Double,
+    declinationDeg: Float,
+    deltaDeg: Double,
+    hasCompass: Boolean,
+    azLocked: Boolean
+) {
+    val statusColor = when {
+        !hasCompass -> MaterialTheme.colorScheme.onSurfaceVariant
+        azLocked -> SuccessGreen
+        abs(deltaDeg) <= 12.0 -> WarningAmber
+        else -> MaterialTheme.colorScheme.error
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Step 2: Point Toward $poleName",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Hold phone flat, away from metal tripod legs, pointing along the wedge axis toward $guideStar.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Live compass dial
+            Canvas(modifier = Modifier.size(165.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val r = size.minDimension * 0.44f
+                drawCircle(
+                    color = Color.Gray.copy(alpha = 0.4f),
+                    radius = r,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                // Target marker at top of dial (relative heading = deltaDeg)
+                val relRad = Math.toRadians(deltaDeg - 90.0)
+                drawLine(
+                    color = statusColor,
+                    start = center,
+                    end = Offset(
+                        (center.x + r * 0.85f * cos(relRad)).toFloat(),
+                        (center.y + r * 0.85f * sin(relRad)).toFloat()
+                    ),
+                    strokeWidth = 4.dp.toPx()
+                )
+                // Fixed phone-forward reference tick at 12 o'clock
+                drawLine(
+                    color = Color(0xFF64FFDA),
+                    start = Offset(center.x, center.y - r - 8.dp.toPx()),
+                    end = Offset(center.x, center.y - r + 10.dp.toPx()),
+                    strokeWidth = 3.dp.toPx()
                 )
             }
-            4 -> {
-                SuccessOverlay()
-                AlignmentControls(
-                    title = "Alignment Complete",
-                    subtitle = "Polar error is under 0.5 arcminutes. Perfect for long exposure tracking.",
-                    buttonText = "Go to Tracking",
-                    onAction = onAlignmentComplete
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MetricColumn("Target", String.format(Locale.US, "%.0f° True", targetAz), MaterialTheme.colorScheme.primary)
+                MetricColumn(
+                    "Heading",
+                    if (hasCompass) String.format(Locale.US, "%.0f° %s", currentAz, AstronomyEngine.formatCardinal(currentAz)) else "No compass",
+                    statusColor
                 )
+                MetricColumn("Declination", String.format(Locale.US, "%+.1f°", declinationDeg), MaterialTheme.colorScheme.onSurfaceVariant)
             }
+
+            val guidance = when {
+                !hasCompass -> "Magnetometer unavailable — point your wedge axis toward ${if (targetAz == 0.0) "True North (Polaris)" else "True South"}."
+                azLocked -> "ALIGNED! Within ±4° of True ${if (targetAz == 0.0) "North" else "South"}."
+                deltaDeg > 0 -> String.format(Locale.US, "Turn RIGHT (CW) by %.0f°", abs(deltaDeg))
+                else -> String.format(Locale.US, "Turn LEFT (CCW) by %.0f°", abs(deltaDeg))
+            }
+            Text(
+                text = guidance,
+                style = MaterialTheme.typography.titleSmall,
+                color = statusColor,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricColumn(label: String, value: String, valueColor: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = valueColor, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StepActionRow(
+    primaryText: String,
+    onPrimary: () -> Unit,
+    secondaryText: String? = null,
+    onSecondary: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (secondaryText != null && onSecondary != null) {
+            OutlinedButton(
+                onClick = onSecondary,
+                modifier = Modifier.weight(1f).height(50.dp)
+            ) {
+                Text(secondaryText)
+            }
+        }
+        Button(
+            onClick = onPrimary,
+            modifier = Modifier.weight(2f).height(50.dp)
+        ) {
+            Text(primaryText, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -137,6 +509,13 @@ fun AlignmentContent(onAlignmentComplete: () -> Unit) {
 fun CameraPreviewBox() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { cameraProvider?.unbindAll() }
+        }
+    }
 
     AndroidView(
         factory = { ctx ->
@@ -150,17 +529,14 @@ fun CameraPreviewBox() {
 
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
             cameraProviderFuture.addListener({
-                val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
-                }
-                val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-
-                try {
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview)
-                } catch (exc: Exception) {
-                    // Ignore on emulators without camera
+                runCatching {
+                    val provider = cameraProviderFuture.get()
+                    cameraProvider = provider
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
                 }
             }, ContextCompat.getMainExecutor(ctx))
 
@@ -171,251 +547,14 @@ fun CameraPreviewBox() {
 }
 
 @Composable
-fun RoughAlignmentOverlay() {
+private fun PolarReticleOverlay(guideStar: String) {
     val cyan = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, size.height / 2)
-        val radius = size.width * 0.3f
-        
-        // Reticle circle
-        drawCircle(
-            color = cyan.copy(alpha = 0.5f),
-            radius = radius,
-            center = center,
-            style = Stroke(width = 2.dp.toPx())
-        )
-        // Crosshairs
-        drawLine(
-            color = cyan.copy(alpha = 0.5f),
-            start = Offset(center.x, center.y - radius - 40.dp.toPx()),
-            end = Offset(center.x, center.y + radius + 40.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
-        )
-        drawLine(
-            color = cyan.copy(alpha = 0.5f),
-            start = Offset(center.x - radius - 40.dp.toPx(), center.y),
-            end = Offset(center.x + radius + 40.dp.toPx(), center.y),
-            strokeWidth = 1.dp.toPx()
-        )
-        // Polaris Target
-        drawCircle(
-            color = Color.Red.copy(alpha = 0.8f),
-            radius = 16.dp.toPx(),
-            center = Offset(center.x + 30.dp.toPx(), center.y - 80.dp.toPx()),
-            style = Stroke(
-                width = 2.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-            )
-        )
-    }
-}
-
-@Composable
-fun PlateSolvingOverlay() {
-    val infiniteTransition = rememberInfiniteTransition()
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        )
-    )
-    val cyan = MaterialTheme.colorScheme.primary
-
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, size.height / 2)
-        
-        // Scanning lines
-        for (i in 0..5) {
-            drawLine(
-                color = cyan.copy(alpha = 0.3f),
-                start = Offset(0f, (size.height / 6) * i + (rotation / 360f) * (size.height / 6)),
-                end = Offset(size.width, (size.height / 6) * i + (rotation / 360f) * (size.height / 6)),
-                strokeWidth = 2.dp.toPx()
-            )
-        }
-        
-        // Target acquiring box
-        drawRect(
-            color = cyan,
-            topLeft = Offset(center.x - 100.dp.toPx(), center.y - 100.dp.toPx()),
-            size = androidx.compose.ui.geometry.Size(200.dp.toPx(), 200.dp.toPx()),
-            style = Stroke(
-                width = 3.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), rotation)
-            )
-        )
-    }
-}
-
-@Composable
-fun FineAlignmentOverlay(onTargetReached: () -> Unit) {
-    var progress by remember { mutableStateOf(0f) }
-    
-    LaunchedEffect(Unit) {
-        val startTime = System.currentTimeMillis()
-        while (progress < 1f) {
-            delay(50)
-            val elapsed = System.currentTimeMillis() - startTime
-            progress = (elapsed / 6000f).coerceIn(0f, 1f)
-            if (progress >= 1f) {
-                delay(500)
-                onTargetReached()
-            }
-        }
-    }
-
-    val cyan = MaterialTheme.colorScheme.primary
-    val errorColor = MaterialTheme.colorScheme.error
-
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, size.height / 2)
-        
-        val startOffset = Offset(center.x + 150.dp.toPx(), center.y - 200.dp.toPx())
-        // Simulate a slight wobbly path for realism
-        val wobbleX = (kotlin.math.sin(progress * 20) * 10).dp.toPx()
-        val wobbleY = (kotlin.math.cos(progress * 15) * 10).dp.toPx()
-        
-        val currentX = androidx.compose.ui.util.lerp(startOffset.x, center.x, progress) + (if (progress < 0.95f) wobbleX else 0f)
-        val currentY = androidx.compose.ui.util.lerp(startOffset.y, center.y, progress) + (if (progress < 0.95f) wobbleY else 0f)
-        val currentPos = Offset(currentX, currentY)
-        
-        // Error circles
-        drawCircle(
-            color = cyan.copy(alpha = 0.2f),
-            radius = 100.dp.toPx(),
-            center = center,
-            style = Stroke(width = 1.dp.toPx())
-        )
-        drawCircle(
-            color = cyan.copy(alpha = 0.1f),
-            radius = 200.dp.toPx(),
-            center = center,
-            style = Stroke(width = 1.dp.toPx())
-        )
-
-        // Draw Target Reticle (Center)
-        drawCircle(
-            color = cyan,
-            radius = 20.dp.toPx(),
-            center = center,
-            style = Stroke(width = 2.dp.toPx())
-        )
-        drawLine(
-            color = cyan,
-            start = Offset(center.x, center.y - 30.dp.toPx()),
-            end = Offset(center.x, center.y + 30.dp.toPx()),
-            strokeWidth = 2.dp.toPx()
-        )
-        drawLine(
-            color = cyan,
-            start = Offset(center.x - 30.dp.toPx(), center.y),
-            end = Offset(center.x + 30.dp.toPx(), center.y),
-            strokeWidth = 2.dp.toPx()
-        )
-        
-        // Draw Current Position Reticle
-        val colorToUse = if (progress > 0.95f) Color(0xFF4CAF50) else errorColor
-        drawCircle(
-            color = colorToUse,
-            radius = 16.dp.toPx(),
-            center = currentPos,
-            style = Stroke(width = 3.dp.toPx())
-        )
-        
-        // Draw Guide Line from Current to Target
-        if (progress < 0.95f) {
-            drawLine(
-                color = colorToUse.copy(alpha = 0.6f),
-                start = currentPos,
-                end = center,
-                strokeWidth = 2.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 15f), progress * 20f)
-            )
-            
-            // Alt/Az indicators
-            drawLine(
-                color = cyan.copy(alpha = 0.4f),
-                start = currentPos,
-                end = Offset(center.x, currentPos.y),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
-            )
-            drawLine(
-                color = cyan.copy(alpha = 0.4f),
-                start = Offset(center.x, currentPos.y),
-                end = center,
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
-            )
-        }
-    }
-}
-
-@Composable
-fun SuccessOverlay() {
-    val green = Color(0xFF4CAF50)
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(
-            color = green.copy(alpha = 0.8f),
-            radius = 12.dp.toPx(),
-            center = center
-        )
-        drawCircle(
-            color = green.copy(alpha = 0.4f),
-            radius = 60.dp.toPx(),
-            center = center,
-            style = Stroke(width = 4.dp.toPx())
-        )
-    }
-}
-
-@Composable
-fun AlignmentControls(
-    title: String,
-    subtitle: String,
-    buttonText: String,
-    enabled: Boolean = true,
-    onAction: () -> Unit
-) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Card(
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(24.dp)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
-                Button(
-                    onClick = onAction,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
-                ) {
-                    Text(buttonText, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.25f
+        drawCircle(color = cyan.copy(alpha = 0.6f), radius = radius, center = center, style = Stroke(2.dp.toPx()))
+        drawCircle(color = cyan.copy(alpha = 0.35f), radius = radius * 0.4f, center = center, style = Stroke(1.5.dp.toPx()))
+        drawLine(cyan.copy(alpha = 0.55f), Offset(center.x, center.y - radius - 24.dp.toPx()), Offset(center.x, center.y + radius + 24.dp.toPx()), 1.dp.toPx())
+        drawLine(cyan.copy(alpha = 0.55f), Offset(center.x - radius - 24.dp.toPx(), center.y), Offset(center.x + radius + 24.dp.toPx(), center.y), 1.dp.toPx())
     }
 }

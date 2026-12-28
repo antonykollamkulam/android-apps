@@ -9,6 +9,15 @@ description: >-
 
 Check every proposed trade ticket against hard risk limits, loss halts, event blackouts, and restricted-symbol rules before any order can be shown for approval.
 
+## Helper script
+
+`check.py` in this skill's directory evaluates every order in `trader/orders.json` and writes fingerprint-matched verdicts to `trader/state/risk.json` (required by `trader-broker/ticket.py`):
+
+```bash
+python3 "${SKILL_DIR}/check.py"
+python3 "${SKILL_DIR}/check.py" --orders trader/orders.json --config trader/config.json --out trader/state/risk.json
+```
+
 ## Pre-trade checks
 Every entry ticket must pass all checks (`PASS` or `REJECT`/`BLOCK` with explicit arithmetic and reason):
 1. **Restricted list & universe**: block any symbol on the do-not-touch list or outside the approved watchlist.

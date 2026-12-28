@@ -1,132 +1,162 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.Context
-import android.location.Location
-import androidx.annotation.RequiresPermission
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GpsFixed
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SystemUpdateAlt
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.location.LocationServices
+import com.example.astro.AstronomyEngine
+import com.example.astro.RankedTarget
+import com.example.astro.TargetCategory
+import com.example.astro.VisibilityBand
+import com.example.net.UpdateState
+import com.example.ui.ObserverLocation
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.WarningAmber
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.math.abs
-
-data class CelestialObject(
-    val name: String,
-    val type: String,
-    val constellation: String,
-    val visualMagnitude: Double,
-    val optimalLatitude: Double // Simple mock for determining visibility
-)
-
-val CelestialDatabase = listOf(
-    CelestialObject("Orion Nebula (M42)", "Nebula", "Orion", 4.0, 5.0),
-    CelestialObject("Andromeda Galaxy (M31)", "Galaxy", "Andromeda", 3.4, 40.0),
-    CelestialObject("Pleiades (M45)", "Star Cluster", "Taurus", 1.6, 24.0),
-    CelestialObject("Ring Nebula (M57)", "Planetary Nebula", "Lyra", 8.8, 33.0),
-    CelestialObject("Dumbbell Nebula (M27)", "Planetary Nebula", "Vulpecula", 7.5, 22.0),
-    CelestialObject("Omega Centauri", "Globular Cluster", "Centaurus", 3.9, -47.0),
-    CelestialObject("Tarantula Nebula", "Nebula", "Dorado", 8.0, -69.0),
-    CelestialObject("Lagoon Nebula (M8)", "Nebula", "Sagittarius", 6.0, -24.0)
-)
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun TrackingScreen() {
-    val context = LocalContext.current
-    var userLocation by remember { mutableStateOf<Location?>(null) }
-    var suggestedObjects by remember { mutableStateOf(emptyList<CelestialObject>()) }
-    var isTracking by remember { mutableStateOf<CelestialObject?>(null) }
-    
-    // Fetch Location
+fun TrackingScreen(
+    observerLocation: ObserverLocation?,
+    locationBusy: Boolean,
+    updateState: UpdateState,
+    onRefreshGps: () -> Unit,
+    onOpenUpdateDialog: () -> Unit
+) {
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var selectedCategory by remember { mutableStateOf<TargetCategory?>(null) }
+    var onlyVisibleNow by remember { mutableStateOf(true) }
+    var selectedTargetId by remember { mutableStateOf<String?>(null) }
+
+    // Live-updating clock every 30 seconds so altitudes & Local Sidereal Time stay current
     LaunchedEffect(Unit) {
-        try {
-            val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-            // Warning suppression as we already checked on Connect screen
-            @SuppressWarnings("MissingPermission")
-            val location = fusedLocationClient.lastLocation.await()
-            userLocation = location
-            
-            if (location != null) {
-                // Filter objects based on user's latitude (simple mock visibility)
-                val lat = location.latitude
-                suggestedObjects = CelestialDatabase
-                    .sortedBy { abs(it.optimalLatitude - lat) }
-                    .take(5)
-            } else {
-                // Fallback
-                suggestedObjects = CelestialDatabase.take(5)
-            }
-        } catch (e: Exception) {
-            suggestedObjects = CelestialDatabase.take(5)
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
         }
     }
 
-    Scaffold(
-        topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
-            TopAppBar(
-                title = { Text("Observation Deck") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary
-                )
-            )
+    val lat = observerLocation?.latitude ?: 28.61
+    val lon = observerLocation?.longitude ?: 77.21
+    val lst = remember(lon, nowMillis) { AstronomyEngine.localSiderealTimeHours(lon, nowMillis) }
+    val allRanked = remember(lat, lon, nowMillis) {
+        AstronomyEngine.rankTargetsForNow(lat, lon, nowMillis)
+    }
+    val filteredTargets = remember(allRanked, selectedCategory, onlyVisibleNow) {
+        allRanked.filter { item ->
+            val catOk = selectedCategory == null || item.target.category == selectedCategory
+            val visOk = !onlyVisibleNow || item.position.altitudeDeg >= 0.0
+            catOk && visOk
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-        ) {
-            FirmwareUpdateBanner()
-            Spacer(modifier = Modifier.height(16.dp))
-            LocationStatusCard(userLocation)
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Text(
-                text = "Tonight's Best Targets",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
+    }
 
-            if (suggestedObjects.isEmpty()) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(suggestedObjects) { obj ->
-                        CelestialObjectCard(
-                            celestialObject = obj,
-                            isTracking = isTracking == obj,
-                            onTrackClick = { isTracking = obj }
-                        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp)
+    ) {
+        // Real GitHub Releases update banner (only shown when a real newer release is found)
+        AppUpdateBanner(updateState = updateState, onAction = onOpenUpdateDialog)
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        SiteClockCard(
+            observerLocation = observerLocation,
+            locationBusy = locationBusy,
+            nowMillis = nowMillis,
+            lstHours = lst,
+            onRefreshGps = onRefreshGps
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Filter chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = onlyVisibleNow,
+                onClick = { onlyVisibleNow = !onlyVisibleNow },
+                label = { Text("Above Horizon") },
+                leadingIcon = if (onlyVisibleNow) {
+                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                } else null
+            )
+            FilterChip(
+                selected = selectedCategory == null,
+                onClick = { selectedCategory = null },
+                label = { Text("All") }
+            )
+            TargetCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = selectedCategory == cat,
+                    onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                    label = { Text(cat.label) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Live Targets (${filteredTargets.size})",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        if (filteredTargets.isEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "No matching catalog targets are above the horizon right now.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = { onlyVisibleNow = false; selectedCategory = null }) {
+                        Text("Show All Catalog Targets")
                     }
+                }
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(filteredTargets, key = { it.target.id }) { item ->
+                    CelestialObjectCard(
+                        ranked = item,
+                        isSelected = selectedTargetId == item.target.id,
+                        onSelectClick = {
+                            selectedTargetId = if (selectedTargetId == item.target.id) null else item.target.id
+                        }
+                    )
                 }
             }
         }
@@ -134,54 +164,49 @@ fun TrackingScreen() {
 }
 
 @Composable
-fun FirmwareUpdateBanner() {
-    var showBanner by remember { mutableStateOf(true) }
-    var isUpdating by remember { mutableStateOf(false) }
-
-    AnimatedVisibility(visible = showBanner) {
+private fun AppUpdateBanner(updateState: UpdateState, onAction: () -> Unit) {
+    val visible = updateState is UpdateState.Available || updateState is UpdateState.ReadyToInstall
+    AnimatedVisibility(visible = visible) {
+        val versionText = when (updateState) {
+            is UpdateState.Available -> "v${updateState.release.versionName} available"
+            is UpdateState.ReadyToInstall -> "v${updateState.release.versionName} ready to install"
+            else -> ""
+        }
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.SystemUpdateAlt,
-                    contentDescription = "Firmware Update",
+                    contentDescription = "App Update",
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isUpdating) "Updating Firmware..." else "Low-Latency Update Available",
+                        text = "Dwarf EQ Guide Update",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "V1.4 - Improved EQ tracking precision.",
+                        text = versionText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                     )
                 }
-                if (!isUpdating) {
-                    TextButton(onClick = { 
-                        isUpdating = true 
-                    }) {
-                        Text("Update", color = MaterialTheme.colorScheme.primary)
-                    }
-                } else {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                TextButton(onClick = onAction) {
+                    Text(
+                        text = if (updateState is UpdateState.ReadyToInstall) "Install" else "Update",
                         color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 2.dp
+                        fontWeight = FontWeight.Bold
                     )
-                    LaunchedEffect(Unit) {
-                        delay(2000)
-                        showBanner = false
-                    }
                 }
             }
         }
@@ -189,35 +214,62 @@ fun FirmwareUpdateBanner() {
 }
 
 @Composable
-fun LocationStatusCard(location: Location?) {
+private fun SiteClockCard(
+    observerLocation: ObserverLocation?,
+    locationBusy: Boolean,
+    nowMillis: Long,
+    lstHours: Double,
+    onRefreshGps: () -> Unit
+) {
+    val localTime = remember(nowMillis) {
+        SimpleDateFormat("HH:mm", Locale.US).format(Date(nowMillis))
+    }
+    val lstFormatted = remember(lstHours) { AstronomyEngine.formatLst(lstHours) }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Default.GpsFixed,
                 contentDescription = "GPS",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
             )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (location != null) 
-                        "Lat: ${String.format("%.2f", location.latitude)}°  Lon: ${String.format("%.2f", location.longitude)}°" 
-                    else "Acquiring GPS...",
+                    text = if (observerLocation != null) {
+                        String.format(
+                            Locale.US,
+                            "Lat %.2f°  Lon %.2f°%s",
+                            observerLocation.latitude,
+                            observerLocation.longitude,
+                            if (observerLocation.isManual) " (Manual)" else ""
+                        )
+                    } else if (locationBusy) {
+                        "Acquiring GPS..."
+                    } else {
+                        "Default site (28.61°, 77.21°) — tap Setup to set GPS"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Local Time: $time | Tracking active",
+                    text = "Local: $localTime  •  LST: $lstFormatted",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onRefreshGps, enabled = !locationBusy) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh GPS",
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -225,62 +277,95 @@ fun LocationStatusCard(location: Location?) {
 }
 
 @Composable
-fun CelestialObjectCard(
-    celestialObject: CelestialObject,
-    isTracking: Boolean,
-    onTrackClick: () -> Unit
+private fun CelestialObjectCard(
+    ranked: RankedTarget,
+    isSelected: Boolean,
+    onSelectClick: () -> Unit
 ) {
+    val obj = ranked.target
+    val pos = ranked.position
+    val badgeColor: Color = when (pos.visibility) {
+        VisibilityBand.OPTIMAL -> SuccessGreen
+        VisibilityBand.VISIBLE -> MaterialTheme.colorScheme.primary
+        VisibilityBand.LOW -> WarningAmber
+        VisibilityBand.BELOW_HORIZON -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (isTracking) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable { onTrackClick() }
+            .clickable { onSelectClick() }
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = celestialObject.type,
-                    tint = MaterialTheme.colorScheme.secondary
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%+.0f°", pos.altitudeDeg),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = badgeColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${obj.name} (${obj.catalog})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${obj.category.label} • ${obj.constellation} • Mag ${String.format(Locale.US, "%.1f", obj.visualMagnitude)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = String.format(
+                        Locale.US,
+                        "Az %.0f° %s",
+                        pos.azimuthDeg,
+                        AstronomyEngine.formatCardinal(pos.azimuthDeg)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = badgeColor,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Text(
-                    text = celestialObject.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isTracking) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${celestialObject.type} • ${celestialObject.constellation}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isTracking) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Mag: ${celestialObject.visualMagnitude}",
+                    text = "Filter: ${obj.recommendedFilter}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                Text(
+                    text = pos.visibility.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = badgeColor
+                )
             }
-            
-            if (isTracking) {
-                Icon(
-                    imageVector = Icons.Default.Visibility,
-                    contentDescription = "Tracking",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+
+            if (isSelected) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                Text(
+                    text = "Dwarf 3 EQ Recipe: ${obj.eqExposureGuide}  •  Size: ${obj.angularSizeArcmin}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }

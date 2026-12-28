@@ -1,5 +1,5 @@
 ---
-name: Narrowband nebula processing
+name: narrowband-nebula-processing
 description: >-
   Use when processing a stacked smart-telescope FITS (Dwarf 3, Seestar etc.) of
   an emission or dark nebula shot through a duo-band / dual-narrowband (Ha +

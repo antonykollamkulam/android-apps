@@ -8,6 +8,15 @@ description: >-
 
 Define the exact stop-loss, profit target, risk per share, and forced flat-by time before entering any trade.
 
+## Helper script
+
+`exit.py` in this skill's directory computes stop, target, risk per share, reward:risk, and mandatory flat-by cutoff and writes `trader/plan.json` (read by `trader-alerts/alerts.py add --from-plan`):
+
+```bash
+python3 "${SKILL_DIR}/exit.py" plan --from trader/entry.json --stop-rule or-mid --target-r 1.5 --write
+python3 "${SKILL_DIR}/exit.py" plan --symbol RELIANCE.NS --entry 1320.50 --stop-rule pct:1.5 --target-r 2 --flat-by 15:10 --write
+```
+
 ## Stop and target rules
 1. **Stop-loss options** (chosen before entry, never widened after entry):
    - `or-mid`: midpoint of the opening range, rounded down away from entry.

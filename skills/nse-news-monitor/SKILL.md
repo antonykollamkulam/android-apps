@@ -1,5 +1,5 @@
 ---
-name: NSE News Monitor
+name: nse-news-monitor
 description: >-
   When the user asks for breaking news, exchange filings, corporate actions,
   surveillance status, or event-risk checks on Indian/NSE stocks or a watchlist

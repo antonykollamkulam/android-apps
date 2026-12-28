@@ -1,5 +1,5 @@
 ---
-name: Trade Risk and Replay Check
+name: trade-risk-and-replay-check
 description: >-
   Use when sizing a trade ticket from a desk ledger, checking pre-trade risk
   limits and halts, or gating a 10,000-path intraday session replay before paper

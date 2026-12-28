@@ -1,5 +1,5 @@
 ---
-name: NSE Earnings Analyst
+name: nse-earnings-analyst
 description: >-
   When the user asks to analyze a company's quarterly earnings, revenue,
   margins, EPS growth, earnings call transcript, or whether an upcoming results

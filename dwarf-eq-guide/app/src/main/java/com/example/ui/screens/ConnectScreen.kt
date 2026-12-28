@@ -1,194 +1,381 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BluetoothSearching
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.example.astro.AstronomyEngine
+import com.example.ui.ObserverLocation
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun ConnectScreen(onConnectSuccess: () -> Unit) {
-    val permissions = mutableListOf(
+fun ConnectScreen(
+    observerLocation: ObserverLocation?,
+    locationBusy: Boolean,
+    detectedDeviceName: String?,
+    onRefreshGps: () -> Unit,
+    onSetManualLocation: (Double, Double) -> Unit,
+    onDeviceDetected: (String) -> Unit,
+    onStartAlignment: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val locationPermissions = listOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        permissions.add(Manifest.permission.BLUETOOTH_SCAN)
-        permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+    val blePermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     } else {
-        permissions.add(Manifest.permission.BLUETOOTH)
-        permissions.add(Manifest.permission.BLUETOOTH_ADMIN)
+        listOf(Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN)
     }
 
-    val permissionsState = rememberMultiplePermissionsState(permissions = permissions)
+    val locationPermState = rememberMultiplePermissionsState(locationPermissions)
+    val blePermState = rememberMultiplePermissionsState(blePermissions)
+
+    // Accept EITHER Fine or Coarse location so Android 12+ "Approximate" grant never traps the user
+    val hasAnyLocationPerm = locationPermState.permissions.any {
+        ContextCompat.checkSelfPermission(context, it.permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    LaunchedEffect(hasAnyLocationPerm) {
+        if (hasAnyLocationPerm && observerLocation == null) {
+            onRefreshGps()
+        }
+    }
+
+    var isScanningBle by remember { mutableStateOf(false) }
+    var bleStatus by remember { mutableStateOf<String?>(null) }
+    var showManualDialog by remember { mutableStateOf(false) }
+
+    val effectiveLat = observerLocation?.latitude ?: 28.61
+    val polar = remember(effectiveLat) { AstronomyEngine.polarTargetForLatitude(effectiveLat) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "Dwarf 3 Setup",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        Text(
-            text = "Connect to your smart telescope to begin EQ alignment.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 48.dp)
-        )
-
-        if (permissionsState.allPermissionsGranted) {
-            ConnectionPanel(onConnectSuccess)
-        } else {
-            PermissionRequestPanel(
-                onRequest = { permissionsState.launchMultiplePermissionRequest() }
-            )
-        }
-    }
-}
-
-@Composable
-fun PermissionRequestPanel(onRequest: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = "Permissions Required",
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .size(48.dp)
-                    .padding(bottom = 16.dp)
-            )
             Text(
-                text = "Permissions Needed",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
+                text = "Dwarf 3 EQ Setup",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "We need Location and Bluetooth access to discover and connect to your Dwarf 3.",
+                text = "Set your equatorial wedge tilt, find True North/South, and plan tonight's live targets.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 24.dp)
+                textAlign = TextAlign.Center
             )
-            Button(
-                onClick = onRequest,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Grant Permissions")
-            }
         }
-    }
-}
 
-@Composable
-fun ConnectionPanel(onConnectSuccess: () -> Unit) {
-    val coroutineScope = rememberCoroutineScope()
-    var isScanning by remember { mutableStateOf(false) }
-    var isConnected by remember { mutableStateOf(false) }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // Card 1: Observer Location & Target Wedge Angle
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isConnected) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Connected",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Location",
+                        tint = MaterialTheme.colorScheme.primary
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.BluetoothSearching,
-                        contentDescription = "Searching",
-                        tint = if (isScanning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Observer Site & Wedge Angle",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                if (observerLocation != null) {
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "Lat %.3f°, Lon %.3f° (%s)",
+                            observerLocation.latitude,
+                            observerLocation.longitude,
+                            if (observerLocation.isManual) "Manual" else "GPS"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "Target Wedge Tilt: %.1f°  •  Point %s (%s)",
+                            polar.targetTiltDeg,
+                            polar.compassDirection,
+                            polar.guideStar
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                } else {
+                    Text(
+                        text = if (locationBusy) "Acquiring GPS fix..." else "Grant Location or enter your latitude manually for accurate wedge tilt and live target altitudes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            Text(
-                text = if (isConnected) "Connected to Dwarf-3-XYZ" else if (isScanning) "Searching for Dwarf 3..." else "Ready to connect",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
+                polar.lowLatitudeHint?.takeIf { observerLocation != null }?.let { hint ->
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
 
-            if (!isConnected) {
-                Button(
-                    onClick = {
-                        isScanning = true
-                        coroutineScope.launch {
-                            delay(2500) // Mock scanning delay
-                            isScanning = false
-                            isConnected = true
-                            delay(1000)
-                            onConnectSuccess()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!hasAnyLocationPerm) {
+                        Button(
+                            onClick = { locationPermState.launchMultiplePermissionRequest() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Use GPS")
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("connect_button"),
-                    enabled = !isScanning
-                ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
-                        )
                     } else {
-                        Text("Scan & Connect")
+                        OutlinedButton(
+                            onClick = onRefreshGps,
+                            enabled = !locationBusy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (locationBusy) "Updating..." else "Refresh GPS")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showManualDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Set Manually")
                     }
                 }
             }
         }
+
+        // Card 2: Optional Bluetooth Discovery (real BLE scan, never fakes connection)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (detectedDeviceName != null) Icons.Default.CheckCircle else Icons.Default.BluetoothSearching,
+                            contentDescription = "Bluetooth",
+                            tint = if (detectedDeviceName != null || isScanningBle) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = detectedDeviceName ?: "Nearby Dwarf 3 (Optional)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = bleStatus ?: "Scan Bluetooth LE to verify your Dwarf 3 is powered on nearby, or start guided setup right away.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        if (!blePermState.allPermissionsGranted) {
+                            blePermState.launchMultiplePermissionRequest()
+                        } else if (!isScanningBle) {
+                            isScanningBle = true
+                            bleStatus = "Scanning for nearby Dwarf 3 BLE beacon (5s)..."
+                            scope.launch {
+                                val found = scanForDwarfBle(context)
+                                isScanningBle = false
+                                if (found != null) {
+                                    onDeviceDetected(found)
+                                    bleStatus = "Detected $found via Bluetooth LE. Control slewing/stacking in the official DWARFLAB app."
+                                } else {
+                                    bleStatus = "No Dwarf 3 BLE beacon heard nearby. You can still align using your phone's compass & inclinometer."
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isScanningBle,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isScanningBle) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Scanning Bluetooth LE...")
+                    } else {
+                        Text("Scan for Dwarf 3 Beacon")
+                    }
+                }
+            }
+        }
+
+        // Primary CTA — never blocked by Bluetooth or camera permissions
+        Button(
+            onClick = onStartAlignment,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("connect_button")
+        ) {
+            Icon(Icons.Default.Explore, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Start EQ Alignment Guide", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (showManualDialog) {
+        ManualLocationDialog(
+            initialLat = observerLocation?.latitude ?: 10.0,
+            initialLon = observerLocation?.longitude ?: 76.3,
+            onDismiss = { showManualDialog = false },
+            onConfirm = { lat, lon ->
+                onSetManualLocation(lat, lon)
+                showManualDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun ManualLocationDialog(
+    initialLat: Double,
+    initialLon: Double,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, Double) -> Unit
+) {
+    var latText by remember { mutableStateOf(String.format(Locale.US, "%.3f", initialLat)) }
+    var lonText by remember { mutableStateOf(String.format(Locale.US, "%.3f", initialLon)) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set Observer Coordinates") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = latText,
+                    onValueChange = { latText = it; error = null },
+                    label = { Text("Latitude (-90 to +90, N positive)") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = lonText,
+                    onValueChange = { lonText = it; error = null },
+                    label = { Text("Longitude (-180 to +180, E positive)") },
+                    singleLine = true
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val lat = latText.trim().toDoubleOrNull()
+                val lon = lonText.trim().toDoubleOrNull()
+                if (lat == null || lat !in -90.0..90.0 || lon == null || lon !in -180.0..180.0) {
+                    error = "Enter valid latitude (-90..90) and longitude (-180..180)."
+                } else {
+                    onConfirm(lat, lon)
+                }
+            }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun scanForDwarfBle(context: Context): String? {
+    val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return null
+    val adapter = btManager.adapter ?: return null
+    if (!adapter.isEnabled) return null
+    val scanner = adapter.bluetoothLeScanner ?: return null
+
+    var foundName: String? = null
+    val callback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult?) {
+            val name = result?.device?.name ?: result?.scanRecord?.deviceName ?: return
+            if (name.contains("DWARF", ignoreCase = true)) {
+                foundName = name
+            }
+        }
+    }
+    return try {
+        scanner.startScan(callback)
+        repeat(25) {
+            if (foundName != null) return foundName
+            delay(200)
+        }
+        foundName
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { scanner.stopScan(callback) }
     }
 }
