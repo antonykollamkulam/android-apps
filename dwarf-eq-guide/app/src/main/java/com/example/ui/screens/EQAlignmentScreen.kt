@@ -6,10 +6,13 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -30,7 +34,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.astro.AstronomyEngine
 import com.example.dwarf.ConnectionPhase
 import com.example.dwarf.DwarfLiveState
-import com.example.dwarf.DwarfProtocol
 import com.example.sensors.AlignmentSensorManager
 import com.example.sensors.AlignmentSensorReading
 import com.example.ui.ObserverLocation
@@ -48,19 +51,42 @@ import kotlin.math.sin
 @Composable
 fun EQAlignmentScreen(
     observerLocation: ObserverLocation?,
+    locationBusy: Boolean,
     dwarfState: DwarfLiveState,
+    onRefreshGps: () -> Unit,
+    onOpenManualLocation: () -> Unit,
     onStartEqSolve: () -> Unit,
     onStopEqSolve: () -> Unit,
     onGoToConnect: () -> Unit,
     onAlignmentComplete: () -> Unit
 ) {
+    // Stop and ask for location instead of ever falling back to a wrong hardcoded city!
+    if (observerLocation == null) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            LocationRequiredCard(
+                reason = "EQ wedge tilt equals your exact latitude (|lat|°), and Dwarf 3 polar plate solving requires your real latitude and longitude. Grant GPS or enter your coordinates to begin.",
+                locationBusy = locationBusy,
+                onRefreshGps = onRefreshGps,
+                onOpenManualLocation = onOpenManualLocation
+            )
+        }
+        return
+    }
+
     val context = LocalContext.current
     val cameraPermissionState = rememberPermissionState(permission = Manifest.permission.CAMERA)
-    var step by remember { mutableIntStateOf(1) } // 1: Wedge Tilt, 2: True North/South, 3: Live Dwarf 3 EQ Solve, 4: Ready
+    var step by remember { mutableIntStateOf(1) } // 1: Tilt, 2: N/S, 3: Solve, 4: Done
     var showCameraBackground by remember { mutableStateOf(false) }
 
-    val lat = observerLocation?.latitude ?: 28.61
-    val lon = observerLocation?.longitude ?: 77.21
+    val lat = observerLocation.latitude
+    val lon = observerLocation.longitude
     val polar = remember(lat) { AstronomyEngine.polarTargetForLatitude(lat) }
 
     var sensorReading by remember { mutableStateOf(AlignmentSensorReading()) }
@@ -68,8 +94,8 @@ fun EQAlignmentScreen(
         AlignmentSensorManager(context) { reading -> sensorReading = reading }
     }
 
-    LaunchedEffect(lat, lon, observerLocation?.altitudeMeters) {
-        sensorManager.updateLocation(lat, lon, observerLocation?.altitudeMeters ?: 0.0)
+    LaunchedEffect(lat, lon, observerLocation.altitudeMeters) {
+        sensorManager.updateLocation(lat, lon, observerLocation.altitudeMeters)
     }
 
     DisposableEffect(sensorManager) {
@@ -100,6 +126,7 @@ fun EQAlignmentScreen(
             when (step) {
                 1 -> {
                     WedgeTiltCard(
+                        observerLocation = observerLocation,
                         targetTilt = polar.targetTiltDeg,
                         currentTilt = sensorReading.tiltDeg,
                         rollDeg = sensorReading.rollDeg,
@@ -135,6 +162,7 @@ fun EQAlignmentScreen(
 
                 3 -> {
                     LiveDwarfEqSolveCard(
+                        observerLocation = observerLocation,
                         dwarfState = dwarfState,
                         polar = polar,
                         showCameraBackground = showCameraBackground && cameraPermissionState.status.isGranted,
@@ -189,14 +217,14 @@ fun EQAlignmentScreen(
                             val summary = if (eq != null) {
                                 String.format(
                                     Locale.US,
-                                    "Dwarf 3 Verified Polar Error:\nAzimuth %.2f° • Altitude %.2f°\nReady for 60s EQ exposures (Gain 60).",
-                                    eq.aziErrDeg, eq.altErrDeg
+                                    "Dwarf 3 Verified Polar Error:\nAzimuth %.2f° • Altitude %.2f°\nSite: %.4f°, %.4f°\nReady for 60s EQ exposures (Gain 60).",
+                                    eq.aziErrDeg, eq.altErrDeg, lat, lon
                                 )
                             } else {
                                 String.format(
                                     Locale.US,
-                                    "Wedge angle %.1f° • %s (%s)\nConnect Dwarf 3 on Setup anytime to run live plate-solved EQ verification.",
-                                    polar.targetTiltDeg, polar.compassDirection, polar.guideStar
+                                    "Wedge angle %.1f° • %s (%s)\nSite: %.4f°, %.4f°\nConnect Dwarf 3 on Setup anytime to run live plate-solved EQ verification.",
+                                    polar.targetTiltDeg, polar.compassDirection, polar.guideStar, lat, lon
                                 )
                             }
                             Text(
@@ -220,6 +248,7 @@ fun EQAlignmentScreen(
 
 @Composable
 private fun LiveDwarfEqSolveCard(
+    observerLocation: ObserverLocation,
     dwarfState: DwarfLiveState,
     polar: com.example.astro.PolarTargetInfo,
     showCameraBackground: Boolean,
@@ -248,6 +277,18 @@ private fun LiveDwarfEqSolveCard(
                 fontWeight = FontWeight.Bold
             )
 
+            Text(
+                text = String.format(
+                    Locale.US,
+                    "Site sent to Dwarf 3: Lat %.4f°, Lon %.4f° (%s)",
+                    observerLocation.latitude,
+                    observerLocation.longitude,
+                    if (observerLocation.isManual) "Manual" else "GPS"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
             if (!connected) {
                 Text(
                     text = "Not connected to Dwarf 3 Wi-Fi yet. Join your Dwarf 3 Wi-Fi (or STA network) on the Setup tab to run real hardware EQ plate-solving (CMD 11018) and see exact Azimuth/Altitude knob corrections here.",
@@ -264,12 +305,11 @@ private fun LiveDwarfEqSolveCard(
                 }
             } else {
                 Text(
-                    text = "Point the Dwarf 3 lens toward a clear patch of sky (away from trees/buildings), then start EQ solving. Dwarf 3 will take star frames and return your exact Azimuth & Altitude error.",
+                    text = "Point the Dwarf 3 lens toward a clear patch of night sky (away from trees/buildings), then start EQ solving. Dwarf 3 will take star frames and return your exact Azimuth & Altitude error.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Real Polar Error Reticle when Dwarf 3 returns a result
                 if (eq != null && eq.isSuccess) {
                     val aziAbs = abs(eq.aziErrDeg)
                     val altAbs = abs(eq.altErrDeg)
@@ -394,14 +434,13 @@ private fun PolarErrorReticleCanvas(
     Canvas(modifier = Modifier.size(160.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxR = size.minDimension * 0.44f
-        // Outer ring = 5° error, middle = 2°, inner target bullseye = 0.5°
         drawCircle(cyan.copy(alpha = 0.25f), maxR, center, style = Stroke(1.5.dp.toPx()))
         drawCircle(cyan.copy(alpha = 0.4f), maxR * 0.4f, center, style = Stroke(1.5.dp.toPx()))
         drawCircle(SuccessGreen.copy(alpha = 0.65f), maxR * 0.14f, center, style = Stroke(2.dp.toPx()))
         drawLine(cyan.copy(alpha = 0.35f), Offset(center.x - maxR, center.y), Offset(center.x + maxR, center.y), 1.dp.toPx())
         drawLine(cyan.copy(alpha = 0.35f), Offset(center.x, center.y - maxR), Offset(center.x, center.y + maxR), 1.dp.toPx())
 
-        val scale = maxR / 5.0 // 5 degrees = full radius
+        val scale = maxR / 5.0
         val dx = (aziErrDeg.coerceIn(-5.0, 5.0) * scale).toFloat()
         val dy = (-altErrDeg.coerceIn(-5.0, 5.0) * scale).toFloat()
         val pt = Offset(center.x + dx, center.y + dy)
@@ -416,9 +455,10 @@ private fun PolarErrorReticleCanvas(
     }
 }
 
+/** Compact custom step bar so all 4 step titles fit cleanly on one line without clipping. */
 @Composable
 private fun StepProgressHeader(currentStep: Int, onSelectStep: (Int) -> Unit) {
-    val labels = listOf("1. Wedge", "2. N/S", "3. EQ Solve", "4. Ready")
+    val labels = listOf("1 Tilt", "2 N/S", "3 Solve", "4 Done")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -427,18 +467,46 @@ private fun StepProgressHeader(currentStep: Int, onSelectStep: (Int) -> Unit) {
             val stepNum = idx + 1
             val active = stepNum == currentStep
             val completed = stepNum < currentStep
-            FilterChip(
-                selected = active || completed,
-                onClick = { onSelectStep(stepNum) },
-                label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f)
-            )
+            val bg = when {
+                active -> MaterialTheme.colorScheme.primaryContainer
+                completed -> MaterialTheme.colorScheme.secondaryContainer
+                else -> MaterialTheme.colorScheme.surface
+            }
+            val fg = when {
+                active -> MaterialTheme.colorScheme.primary
+                completed -> MaterialTheme.colorScheme.onSecondaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val border = if (active) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            else BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = bg,
+                border = border,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clickable { onSelectStep(stepNum) }
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun WedgeTiltCard(
+    observerLocation: ObserverLocation,
     targetTilt: Double,
     currentTilt: Double,
     rollDeg: Double,
@@ -470,9 +538,15 @@ private fun WedgeTiltCard(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Place the phone flat against the tilted face of your EQ wedge (portrait orientation).",
+                text = String.format(
+                    Locale.US,
+                    "Based on your site (Lat %.3f°, %s). Place the phone flat against the tilted face of your EQ wedge.",
+                    observerLocation.latitude,
+                    if (observerLocation.isManual) "Manual" else "GPS"
+                ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
 
             Canvas(modifier = Modifier.fillMaxWidth().height(155.dp)) {
@@ -535,7 +609,8 @@ private fun WedgeTiltCard(
                 text = guidance,
                 style = MaterialTheme.typography.titleSmall,
                 color = statusColor,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
 
             lowLatHint?.let {
@@ -581,7 +656,8 @@ private fun CompassAlignmentCard(
             Text(
                 text = "Hold phone flat, away from metal tripod legs, pointing along the wedge axis toward $guideStar.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
 
             Canvas(modifier = Modifier.size(160.dp)) {

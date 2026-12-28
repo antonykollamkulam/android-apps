@@ -32,6 +32,7 @@ import com.example.net.AppUpdater
 import com.example.net.UpdateState
 import com.example.ui.screens.ConnectScreen
 import com.example.ui.screens.EQAlignmentScreen
+import com.example.ui.screens.ManualLocationDialog
 import com.example.ui.screens.TrackingScreen
 import com.example.ui.theme.SuccessGreen
 import com.google.android.gms.location.LocationServices
@@ -54,6 +55,36 @@ data class ObserverLocation(
     val isManual: Boolean = false
 )
 
+private const val PREFS_NAME = "dwarf_eq_prefs"
+private const val KEY_LAT = "observer_lat"
+private const val KEY_LON = "observer_lon"
+private const val KEY_ALT = "observer_alt"
+private const val KEY_MANUAL = "observer_manual"
+
+private fun loadSavedLocation(context: Context): ObserverLocation? {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    if (!prefs.contains(KEY_LAT) || !prefs.contains(KEY_LON)) return null
+    val lat = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_LAT, 0L))
+    val lon = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_LON, 0L))
+    val alt = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_ALT, 0L))
+    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+    return ObserverLocation(
+        latitude = lat,
+        longitude = lon,
+        altitudeMeters = alt,
+        isManual = prefs.getBoolean(KEY_MANUAL, false)
+    )
+}
+
+private fun saveLocation(context: Context, loc: ObserverLocation) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        .putLong(KEY_LAT, java.lang.Double.doubleToRawLongBits(loc.latitude))
+        .putLong(KEY_LON, java.lang.Double.doubleToRawLongBits(loc.longitude))
+        .putLong(KEY_ALT, java.lang.Double.doubleToRawLongBits(loc.altitudeMeters))
+        .putBoolean(KEY_MANUAL, loc.isManual)
+        .apply()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DwarfAppNavigation(
@@ -71,11 +102,17 @@ fun DwarfAppNavigation(
         onDispose { dwarfWs.disconnect(silent = true) }
     }
 
-    var observerLocation by remember { mutableStateOf<ObserverLocation?>(null) }
+    var observerLocation by remember { mutableStateOf(loadSavedLocation(context)) }
     var locationBusy by remember { mutableStateOf(false) }
     var bleDiscovery by remember { mutableStateOf<DwarfBleDiscovery?>(null) }
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var showManualLocationDialog by remember { mutableStateOf(false) }
+
+    fun setObserverLocation(loc: ObserverLocation) {
+        observerLocation = loc
+        saveLocation(context, loc)
+    }
 
     fun refreshGpsLocation() {
         val hasFine = ContextCompat.checkSelfPermission(
@@ -90,11 +127,13 @@ fun DwarfAppNavigation(
             locationBusy = true
             val loc = fetchBestLocation(context)
             if (loc != null) {
-                observerLocation = ObserverLocation(
-                    latitude = loc.latitude,
-                    longitude = loc.longitude,
-                    altitudeMeters = loc.altitude,
-                    isManual = false
+                setObserverLocation(
+                    ObserverLocation(
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        altitudeMeters = loc.altitude,
+                        isManual = false
+                    )
                 )
             }
             locationBusy = false
@@ -223,9 +262,7 @@ fun DwarfAppNavigation(
                     bleDiscovery = bleDiscovery,
                     dwarfState = dwarfState,
                     onRefreshGps = { refreshGpsLocation() },
-                    onSetManualLocation = { lat, lon ->
-                        observerLocation = ObserverLocation(lat, lon, 0.0, isManual = true)
-                    },
+                    onOpenManualLocation = { showManualLocationDialog = true },
                     onBleDiscovered = { discovery -> bleDiscovery = discovery },
                     onConnectWs = { host -> dwarfWs.connect(host) },
                     onDisconnectWs = { dwarfWs.disconnect() },
@@ -241,12 +278,13 @@ fun DwarfAppNavigation(
             composable(Screen.EQAlignment.route) {
                 EQAlignmentScreen(
                     observerLocation = observerLocation,
+                    locationBusy = locationBusy,
                     dwarfState = dwarfState,
+                    onRefreshGps = { refreshGpsLocation() },
+                    onOpenManualLocation = { showManualLocationDialog = true },
                     onStartEqSolve = {
-                        val loc = observerLocation
-                        val lat = loc?.latitude ?: 28.61
-                        val lon = loc?.longitude ?: 77.21
-                        scope.launch { dwarfWs.startEqSolving(latDeg = lat, lonDeg = lon) }
+                        val loc = observerLocation ?: return@EQAlignmentScreen
+                        scope.launch { dwarfWs.startEqSolving(latDeg = loc.latitude, lonDeg = loc.longitude) }
                     },
                     onStopEqSolve = {
                         scope.launch { dwarfWs.stopEqSolving() }
@@ -274,17 +312,16 @@ fun DwarfAppNavigation(
                     dwarfState = dwarfState,
                     updateState = updateState,
                     onRefreshGps = { refreshGpsLocation() },
+                    onOpenManualLocation = { showManualLocationDialog = true },
                     onGotoTarget = { target: CelestialObject ->
-                        val loc = observerLocation
-                        val lat = loc?.latitude ?: 28.61
-                        val lon = loc?.longitude ?: 77.21
+                        val loc = observerLocation ?: return@TrackingScreen
                         scope.launch {
                             dwarfWs.startOneClickGotoDso(
                                 targetName = target.name,
                                 raHours = target.raHours,
                                 decDeg = target.decDeg,
-                                latDeg = lat,
-                                lonDeg = lon
+                                latDeg = loc.latitude,
+                                lonDeg = loc.longitude
                             )
                         }
                     },
@@ -295,6 +332,18 @@ fun DwarfAppNavigation(
                 )
             }
         }
+    }
+
+    if (showManualLocationDialog) {
+        ManualLocationDialog(
+            initialLat = observerLocation?.latitude,
+            initialLon = observerLocation?.longitude,
+            onDismiss = { showManualLocationDialog = false },
+            onConfirm = { lat, lon ->
+                setObserverLocation(ObserverLocation(lat, lon, 0.0, isManual = true))
+                showManualLocationDialog = false
+            }
+        )
     }
 
     if (showUpdateDialog) {

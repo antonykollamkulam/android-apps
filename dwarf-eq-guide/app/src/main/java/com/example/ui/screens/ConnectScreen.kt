@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.astro.AstronomyEngine
@@ -31,6 +32,7 @@ import com.example.dwarf.DwarfProtocol
 import com.example.ui.ObserverLocation
 import com.example.ui.theme.SuccessGreen
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -43,7 +45,7 @@ fun ConnectScreen(
     bleDiscovery: DwarfBleDiscovery?,
     dwarfState: DwarfLiveState,
     onRefreshGps: () -> Unit,
-    onSetManualLocation: (Double, Double) -> Unit,
+    onOpenManualLocation: () -> Unit,
     onBleDiscovered: (DwarfBleDiscovery) -> Unit,
     onConnectWs: (String) -> Unit,
     onDisconnectWs: () -> Unit,
@@ -65,9 +67,7 @@ fun ConnectScreen(
     val locationPermState = rememberMultiplePermissionsState(locationPermissions)
     val blePermState = rememberMultiplePermissionsState(blePermissions)
 
-    val hasAnyLocationPerm = locationPermState.permissions.any {
-        ContextCompat.checkSelfPermission(context, it.permission) == PackageManager.PERMISSION_GRANTED
-    }
+    val hasAnyLocationPerm = locationPermState.permissions.any { it.status.isGranted }
 
     LaunchedEffect(hasAnyLocationPerm) {
         if (hasAnyLocationPerm && observerLocation == null) {
@@ -78,7 +78,6 @@ fun ConnectScreen(
     var isScanningBle by remember { mutableStateOf(false) }
     var bleStatus by remember { mutableStateOf<String?>(null) }
     var hostInput by remember { mutableStateOf(dwarfState.host) }
-    var showManualDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(bleDiscovery?.ipAddress) {
         val discoveredIp = bleDiscovery?.ipAddress
@@ -87,8 +86,9 @@ fun ConnectScreen(
         }
     }
 
-    val effectiveLat = observerLocation?.latitude ?: 28.61
-    val polar = remember(effectiveLat) { AstronomyEngine.polarTargetForLatitude(effectiveLat) }
+    val polar = remember(observerLocation?.latitude) {
+        observerLocation?.let { AstronomyEngine.polarTargetForLatitude(it.latitude) }
+    }
     val isConnected = dwarfState.phase == ConnectionPhase.CONNECTED
     val isConnecting = dwarfState.phase == ConnectionPhase.CONNECTING
 
@@ -186,7 +186,7 @@ fun ConnectScreen(
                 )
 
                 Text(
-                    text = "Tip: Connect your phone to the Dwarf 3 Wi-Fi (DWARF_XXXXXX) and use 192.168.88.1, or tap Find IP via BLE if Dwarf 3 is on your home Wi-Fi (STA mode).",
+                    text = "Tip: Connect your phone to Dwarf 3 Wi-Fi (DWARF_XXXXXX) for 192.168.88.1, or tap BLE Scan if Dwarf 3 is on your home Wi-Fi (STA mode).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -199,7 +199,7 @@ fun ConnectScreen(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = {
                             if (!blePermState.allPermissionsGranted) {
@@ -225,30 +225,33 @@ fun ConnectScreen(
                             }
                         },
                         enabled = !isScanningBle,
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
                         if (isScanningBle) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(Icons.AutoMirrored.Filled.BluetoothSearching, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Find IP (BLE)")
+                            Text("BLE Scan", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
                     if (isConnected || isConnecting) {
                         OutlinedButton(
                             onClick = onDisconnectWs,
-                            modifier = Modifier.weight(1f)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(46.dp)
                         ) {
-                            Text("Disconnect")
+                            Text("Disconnect", maxLines = 1)
                         }
                     } else {
                         Button(
                             onClick = { onConnectWs(hostInput) },
-                            modifier = Modifier.weight(1f)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(46.dp)
                         ) {
-                            Text("Connect Wi-Fi")
+                            Text("Connect Wi-Fi", maxLines = 1)
                         }
                     }
                 }
@@ -268,7 +271,7 @@ fun ConnectScreen(
                     Icon(
                         imageVector = Icons.Default.MyLocation,
                         contentDescription = "Location",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = if (observerLocation != null) SuccessGreen else MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
@@ -278,11 +281,11 @@ fun ConnectScreen(
                     )
                 }
 
-                if (observerLocation != null) {
+                if (observerLocation != null && polar != null) {
                     Text(
                         text = String.format(
                             Locale.US,
-                            "Lat %.3f°, Lon %.3f° (%s)",
+                            "Lat %.4f°, Lon %.4f° (%s)",
                             observerLocation.latitude,
                             observerLocation.longitude,
                             if (observerLocation.isManual) "Manual" else "GPS"
@@ -302,44 +305,44 @@ fun ConnectScreen(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
+                    polar.lowLatitudeHint?.let { hint ->
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                 } else {
                     Text(
-                        text = if (locationBusy) "Acquiring GPS fix..." else "Grant Location or set coordinates manually — Dwarf 3 EQ plate solving needs your lat/lon.",
+                        text = if (locationBusy) "Acquiring GPS fix..."
+                        else "Location not set yet. Tap Use GPS or Set Manually — required for accurate wedge tilt and Dwarf 3 EQ plate solving.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
 
-                polar.lowLatitudeHint?.takeIf { observerLocation != null }?.let { hint ->
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!hasAnyLocationPerm) {
                         Button(
                             onClick = { locationPermState.launchMultiplePermissionRequest() },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).height(46.dp)
                         ) {
-                            Text("Use GPS")
+                            Text("Use GPS", maxLines = 1)
                         }
                     } else {
                         OutlinedButton(
                             onClick = onRefreshGps,
                             enabled = !locationBusy,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).height(46.dp)
                         ) {
-                            Text(if (locationBusy) "Updating..." else "Refresh GPS")
+                            Text(if (locationBusy) "Updating..." else "Refresh GPS", maxLines = 1)
                         }
                     }
                     OutlinedButton(
-                        onClick = { showManualDialog = true },
-                        modifier = Modifier.weight(1f)
+                        onClick = onOpenManualLocation,
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
-                        Text("Set Manually")
+                        Text("Set Manually", maxLines = 1)
                     }
                 }
             }
@@ -362,29 +365,21 @@ fun ConnectScreen(
             )
         }
     }
-
-    if (showManualDialog) {
-        ManualLocationDialog(
-            initialLat = observerLocation?.latitude ?: 10.0,
-            initialLon = observerLocation?.longitude ?: 76.3,
-            onDismiss = { showManualDialog = false },
-            onConfirm = { lat, lon ->
-                onSetManualLocation(lat, lon)
-                showManualDialog = false
-            }
-        )
-    }
 }
 
 @Composable
-private fun ManualLocationDialog(
-    initialLat: Double,
-    initialLon: Double,
+fun ManualLocationDialog(
+    initialLat: Double?,
+    initialLon: Double?,
     onDismiss: () -> Unit,
     onConfirm: (Double, Double) -> Unit
 ) {
-    var latText by remember { mutableStateOf(String.format(Locale.US, "%.3f", initialLat)) }
-    var lonText by remember { mutableStateOf(String.format(Locale.US, "%.3f", initialLon)) }
+    var latText by remember {
+        mutableStateOf(initialLat?.let { String.format(Locale.US, "%.4f", it) } ?: "")
+    }
+    var lonText by remember {
+        mutableStateOf(initialLon?.let { String.format(Locale.US, "%.4f", it) } ?: "")
+    }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -392,16 +387,21 @@ private fun ManualLocationDialog(
         title = { Text("Set Observer Coordinates") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Enter your observing site latitude and longitude (decimal degrees).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = latText,
                     onValueChange = { latText = it; error = null },
-                    label = { Text("Latitude (-90 to +90, N positive)") },
+                    label = { Text("Latitude (e.g. 9.5000, N positive)") },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = lonText,
                     onValueChange = { lonText = it; error = null },
-                    label = { Text("Longitude (-180 to +180, E positive)") },
+                    label = { Text("Longitude (e.g. 76.8000, E positive)") },
                     singleLine = true
                 )
                 error?.let {
@@ -426,4 +426,86 @@ private fun ManualLocationDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+fun LocationRequiredCard(
+    reason: String,
+    locationBusy: Boolean,
+    onRefreshGps: () -> Unit,
+    onOpenManualLocation: () -> Unit
+) {
+    val locationPermState = rememberMultiplePermissionsState(
+        listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+    )
+    val hasAnyLocationPerm = locationPermState.permissions.any { it.status.isGranted }
+
+    LaunchedEffect(hasAnyLocationPerm) {
+        if (hasAnyLocationPerm) onRefreshGps()
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.LocationOn,
+                contentDescription = "Location Required",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp)
+            )
+            Text(
+                text = "Your Location Is Required",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = reason,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            if (locationBusy) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Acquiring GPS fix...", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (hasAnyLocationPerm) onRefreshGps()
+                        else locationPermState.launchMultiplePermissionRequest()
+                    },
+                    enabled = !locationBusy,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text(if (hasAnyLocationPerm) "Get GPS Fix" else "Use GPS", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onOpenManualLocation,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text("Set Manually", maxLines = 1)
+                }
+            }
+        }
+    }
 }

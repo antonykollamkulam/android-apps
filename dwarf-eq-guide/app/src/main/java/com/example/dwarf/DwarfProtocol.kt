@@ -329,7 +329,7 @@ object DwarfProtocol {
         -11504 -> "Polar calibration failed — check view of the sky and wedge angle."
         -11505 -> "GoTo failed — check horizon clearance and EQ calibration."
         -11513 -> "Calibration needed before GoTo."
-        -11516 -> "EQ polar solving failed — make sure the lens has a clear view of stars."
+        -11516 -> "EQ polar solving failed (code -11516) — make sure the lens has a clear view of stars at night."
         -14518, -14519 -> "Mount hit motor limit — adjust tripod azimuth slightly and retry."
         else -> "Dwarf 3 returned error code $code"
     }

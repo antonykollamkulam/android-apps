@@ -42,10 +42,32 @@ fun TrackingScreen(
     dwarfState: DwarfLiveState,
     updateState: UpdateState,
     onRefreshGps: () -> Unit,
+    onOpenManualLocation: () -> Unit,
     onGotoTarget: (CelestialObject) -> Unit,
     onStopGoto: () -> Unit,
     onOpenUpdateDialog: () -> Unit
 ) {
+    if (observerLocation == null) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AppUpdateBanner(updateState = updateState, onAction = onOpenUpdateDialog)
+            Spacer(modifier = Modifier.height(12.dp))
+            LocationRequiredCard(
+                reason = "Live target altitudes, Local Sidereal Time, and Dwarf 3 GoTo require your real observing latitude and longitude.",
+                locationBusy = locationBusy,
+                onRefreshGps = onRefreshGps,
+                onOpenManualLocation = onOpenManualLocation
+            )
+        }
+        return
+    }
+
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedCategory by remember { mutableStateOf<TargetCategory?>(null) }
     var onlyVisibleNow by remember { mutableStateOf(true) }
@@ -58,8 +80,8 @@ fun TrackingScreen(
         }
     }
 
-    val lat = observerLocation?.latitude ?: 28.61
-    val lon = observerLocation?.longitude ?: 77.21
+    val lat = observerLocation.latitude
+    val lon = observerLocation.longitude
     val lst = remember(lon, nowMillis) { AstronomyEngine.localSiderealTimeHours(lon, nowMillis) }
     val allRanked = remember(lat, lon, nowMillis) {
         AstronomyEngine.rankTargetsForNow(lat, lon, nowMillis)
@@ -82,7 +104,6 @@ fun TrackingScreen(
     ) {
         AppUpdateBanner(updateState = updateState, onAction = onOpenUpdateDialog)
 
-        // Live GoTo status banner when slewing or centering a target
         AnimatedVisibility(visible = dwarfState.gotoRunning || !dwarfState.gotoStatusMessage.isNullOrBlank()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -252,7 +273,7 @@ private fun AppUpdateBanner(updateState: UpdateState, onAction: () -> Unit) {
 
 @Composable
 private fun SiteClockCard(
-    observerLocation: ObserverLocation?,
+    observerLocation: ObserverLocation,
     locationBusy: Boolean,
     nowMillis: Long,
     lstHours: Double,
@@ -280,19 +301,13 @@ private fun SiteClockCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (observerLocation != null) {
-                        String.format(
-                            Locale.US,
-                            "Lat %.2f°  Lon %.2f°%s",
-                            observerLocation.latitude,
-                            observerLocation.longitude,
-                            if (observerLocation.isManual) " (Manual)" else ""
-                        )
-                    } else if (locationBusy) {
-                        "Acquiring GPS..."
-                    } else {
-                        "Default site (28.61°, 77.21°) — tap Setup to set GPS"
-                    },
+                    text = String.format(
+                        Locale.US,
+                        "Lat %.4f°  Lon %.4f°%s",
+                        observerLocation.latitude,
+                        observerLocation.longitude,
+                        if (observerLocation.isManual) " (Manual)" else " (GPS)"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
