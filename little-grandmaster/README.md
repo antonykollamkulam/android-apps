@@ -2,7 +2,7 @@
 
 **An offline chess learning app for children.**
 
-Little Grandmaster teaches chess step by step, from a complete beginner course to stronger play. It is fully offline: the app does not ask for internet access. It works on Android phones and tablets, in portrait and landscape.
+Little Grandmaster teaches chess step by step, from a complete beginner course to stronger play. It works offline: from v3.3.0 it uses the internet only to check for and download app updates. It works on Android phones and tablets, in portrait and landscape.
 
 ## What's inside
 
@@ -22,9 +22,9 @@ Little Grandmaster teaches chess step by step, from a complete beginner course t
 
 ## Download
 
-**[Download Little-Grandmaster-v3.2.3-release.apk](https://github.com/antonykollamkulam/android-apps/releases/download/little-grandmaster-v3.2.3/Little-Grandmaster-v3.2.3-release.apk)** (version 3.2.3, versionCode 11, 39,521,527 bytes)
+**[Download Little-Grandmaster-v3.3.0-release.apk](https://github.com/antonykollamkulam/android-apps/releases/download/little-grandmaster-v3.3.0/Little-Grandmaster-v3.3.0-release.apk)** (version 3.3.0, versionCode 12, 39,585,771 bytes)
 
-Release page: [Little Grandmaster v3.2.3](https://github.com/antonykollamkulam/android-apps/releases/tag/little-grandmaster-v3.2.3)
+Release page: [Little Grandmaster v3.3.0](https://github.com/antonykollamkulam/android-apps/releases/tag/little-grandmaster-v3.3.0)
 
 SHA-256: `4af2f38fe3ddbe257da4c02889405a4fe011e0a91e4d2816d71e964e9a131756`
 
