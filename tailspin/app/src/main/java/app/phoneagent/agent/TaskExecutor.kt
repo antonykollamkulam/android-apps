@@ -446,6 +446,12 @@ class TaskExecutor(
                     null,
                 )
             }
+            val returnTo = front.packageName
+            if (returnTo != null) actions.waitForPackage(returnTo, 12_000)
+            if (haltedNow()) {
+                record("type", observeMs, decideMs, 0, 0, confirmMs)
+                return halted()
+            }
             val again = actions.front()
             val againGate = gateAct(again, null)
             if (againGate is AllowlistPolicy.Decision.Refuse) {

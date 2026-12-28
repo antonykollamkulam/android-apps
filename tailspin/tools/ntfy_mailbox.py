@@ -10,14 +10,24 @@ in the app unless you want to run this yourself.
 
 import json
 import os
+import re
+import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 TOPICS = {}
+TOPICS_LOCK = threading.Lock()
 SHOTS = os.environ.get("PHONE_AGENT_SHOTS", "/tmp/phone-agent-shots")
+MAX_BODY_BYTES = 16 * 1024 * 1024
 os.makedirs(SHOTS, exist_ok=True)
+
+
+def safe_filename(raw_name):
+    base = os.path.basename((raw_name or "").replace("\\", "/"))
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", base).lstrip(".")
+    return cleaned or "shot.jpg"
 
 
 def filter_since(messages, since):
@@ -38,8 +48,10 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in parsed.path.split("/") if p]
         if len(parts) == 2 and parts[1] == "json":
             since = parse_qs(parsed.query).get("since", ["all"])[0]
+            with TOPICS_LOCK:
+                snapshot = list(TOPICS.get(parts[0], []))
             body = "".join(
-                json.dumps(m) + "\n" for m in filter_since(TOPICS.get(parts[0], []), since)
+                json.dumps(m) + "\n" for m in filter_since(snapshot, since)
             ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson")
@@ -56,8 +68,19 @@ class Handler(BaseHTTPRequestHandler):
         self._store()
 
     def _store(self):
-        topic = unquote(urlparse(self.path).path.strip("/").split("/")[0])
-        length = int(self.headers.get("Content-Length", "0"))
+        parts = [unquote(p) for p in urlparse(self.path).path.split("/") if p]
+        if not parts:
+            self.send_error(400, "Missing topic")
+            return
+        topic = parts[0]
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length")
+            return
+        if length < 0 or length > MAX_BODY_BYTES:
+            self.send_error(413, "Payload too large")
+            return
         raw = self.rfile.read(length) if length else b""
         title = self.headers.get("Title") or self.headers.get("X-Title") or ""
         filename = self.headers.get("Filename") or ""
@@ -65,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         mid = uuid.uuid4().hex[:12]
         message = raw.decode("utf-8", "replace")
         if filename or ctype.startswith("image/"):
-            name = filename or "shot.jpg"
+            name = safe_filename(filename or "shot.jpg")
             path = os.path.join(SHOTS, f"{mid}-{name}")
             with open(path, "wb") as handle:
                 handle.write(raw)
@@ -78,7 +101,8 @@ class Handler(BaseHTTPRequestHandler):
             "message": message,
             "title": title,
         }
-        TOPICS.setdefault(topic, []).append(item)
+        with TOPICS_LOCK:
+            TOPICS.setdefault(topic, []).append(item)
         body = json.dumps(item).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

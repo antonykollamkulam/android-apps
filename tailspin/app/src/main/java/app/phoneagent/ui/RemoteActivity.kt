@@ -57,16 +57,21 @@ class RemoteActivity : AppCompatActivity() {
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
             showTopics()
         }
-        findViewById<MaterialButton>(R.id.copy_inbox).setOnClickListener { copy(runtime.settings.inbox) }
-        findViewById<MaterialButton>(R.id.copy_outbox).setOnClickListener { copy(runtime.settings.outbox) }
-        findViewById<MaterialButton>(R.id.copy_key).setOnClickListener { copy(runtime.settings.taskKey) }
+        findViewById<MaterialButton>(R.id.copy_inbox).setOnClickListener { copy(runtime.settings.inbox, sensitive = true) }
+        findViewById<MaterialButton>(R.id.copy_outbox).setOnClickListener { copy(runtime.settings.outbox, sensitive = true) }
+        findViewById<MaterialButton>(R.id.copy_key).setOnClickListener { copy(runtime.settings.taskKey, sensitive = true) }
         findViewById<MaterialButton>(R.id.regenerate).setOnClickListener { confirmRegenerate() }
         findViewById<MaterialButton>(R.id.battery).setOnClickListener {
             val intent = Intent(
                 Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:$packageName"),
             )
-            startActivity(intent)
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+                runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    .onFailure { toast("Battery optimization settings are not available on this device.") }
+            }
         }
     }
 
@@ -151,9 +156,15 @@ class RemoteActivity : AppCompatActivity() {
         writingSwitch = false
     }
 
-    private fun copy(text: String) {
+    private fun copy(text: String, sensitive: Boolean = false) {
         val clipboard = getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("topic", text))
+        val clip = ClipData.newPlainText("topic", text)
+        if (sensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = android.os.PersistableBundle().apply {
+                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        clipboard.setPrimaryClip(clip)
         toast("Copied")
     }
 

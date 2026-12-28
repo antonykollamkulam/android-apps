@@ -37,17 +37,22 @@ class HttpModelGateway : ModelGateway {
         }
         val body = when (provider) {
             Provider.GEMINI -> JSONObject()
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 80))
+                .put(
+                    "generationConfig",
+                    JSONObject()
+                        .put("maxOutputTokens", 256)
+                        .put("thinkingConfig", JSONObject().put("thinkingBudget", 0)),
+                )
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .toString()
             Provider.CLAUDE -> JSONObject()
                 .put("model", provider.wiredModel)
-                .put("max_tokens", 80)
+                .put("max_tokens", 256)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .toString()
             else -> JSONObject()
                 .put("model", provider.wiredModel)
-                .put("max_tokens", 80)
+                .put("max_tokens", 256)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .toString()
         }
@@ -122,18 +127,23 @@ class HttpModelGateway : ModelGateway {
         }
         val body = when (provider) {
             Provider.GEMINI -> JSONObject()
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 80))
+                .put(
+                    "generationConfig",
+                    JSONObject()
+                        .put("maxOutputTokens", 256)
+                        .put("thinkingConfig", JSONObject().put("thinkingBudget", 0)),
+                )
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .toString()
             Provider.CLAUDE -> JSONObject()
                 .put("model", provider.wiredModel)
-                .put("max_tokens", 80)
+                .put("max_tokens", 256)
                 .put("stream", true)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .toString()
             else -> JSONObject()
                 .put("model", provider.wiredModel)
-                .put("max_tokens", 80)
+                .put("max_tokens", 256)
                 .put("stream", true)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .toString()

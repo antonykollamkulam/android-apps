@@ -58,7 +58,7 @@ class KeyVault(context: Context) {
         }
     }
 
-    fun has(provider: Provider): Boolean = !prefs.getString(provider.id, null).isNullOrBlank()
+    fun has(provider: Provider): Boolean = read(provider) != null
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }

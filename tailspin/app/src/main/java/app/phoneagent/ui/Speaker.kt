@@ -14,16 +14,27 @@ class Speaker(
     private val enabled: () -> Boolean,
     private val onStarted: (Long) -> Unit = {},
 ) {
+    private val lock = Any()
+    @Volatile
     private var ready = false
+    @Volatile
     private var pending: String? = null
-    private lateinit var tts: TextToSpeech
+    @Volatile
+    private var tts: TextToSpeech? = null
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            if (ready) {
-                tts.language = Locale.US
-                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        val engine = TextToSpeech(context.applicationContext) { status ->
+            val ok = status == TextToSpeech.SUCCESS
+            val next = synchronized(lock) {
+                ready = ok
+                val queued = pending
+                pending = null
+                queued
+            }
+            val instance = tts
+            if (ok && instance != null) {
+                instance.language = Locale.US
+                instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         onStarted(SystemClock.uptimeMillis())
                     }
@@ -33,25 +44,39 @@ class Speaker(
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) = Unit
                 })
+                if (next != null) speakNow(instance, next)
             }
-            val next = pending
-            pending = null
-            if (ready && next != null) speakNow(next)
         }
+        tts = engine
+        val deferred = synchronized(lock) {
+            if (ready) {
+                val queued = pending
+                pending = null
+                queued
+            } else {
+                null
+            }
+        }
+        if (deferred != null) speakNow(engine, deferred)
     }
 
     fun say(text: String) {
         if (!enabled()) return
         val spoken = text.trim().replace(Regex("\\s+"), " ")
         if (spoken.isEmpty()) return
-        if (!ready) {
-            pending = spoken.take(280)
-            return
+        val instance = tts
+        val isReady = synchronized(lock) {
+            if (!ready || instance == null) {
+                pending = spoken.take(280)
+                false
+            } else {
+                true
+            }
         }
-        speakNow(spoken)
+        if (isReady && instance != null) speakNow(instance, spoken)
     }
 
-    private fun speakNow(text: String) {
-        tts.speak(text.take(280), TextToSpeech.QUEUE_FLUSH, null, "phone-agent")
+    private fun speakNow(instance: TextToSpeech, text: String) {
+        instance.speak(text.take(280), TextToSpeech.QUEUE_FLUSH, null, "phone-agent")
     }
 }

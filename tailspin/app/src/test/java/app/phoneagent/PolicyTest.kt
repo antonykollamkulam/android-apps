@@ -524,4 +524,73 @@ class PolicyTest {
         assertTrue(SavedLogin.isAutofillPackage("com.google.android.gms", null))
         assertFalse(SavedLogin.isAutofillPackage("app.phoneagent", "com.google.android.gms"))
     }
+
+    @Test
+    fun streamingPreservesWhitespaceNewlinesAndRepeatedTokens() {
+        val chunks = listOf(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"open\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\" \"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Calculator\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"\\n\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"type\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\" \"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"1\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"1\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"0\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"0\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"\\n\"}}]}\n\n",
+            "data: [DONE]\n\n",
+        ).joinToString("")
+        val lines = LineBuffer()
+        val got = ArrayList<String>()
+        StreamPump.pump(java.io.StringReader(chunks), Provider.OPENAI, { false }) { delta ->
+            got.addAll(lines.push(delta))
+        }
+        got.addAll(lines.finish())
+        assertEquals(listOf("open Calculator", "type 1100"), got)
+
+        val claudeChunks = listOf(
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"tap\"}}\n\n",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\" \"}}\n\n",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"5\"}}\n\n",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"5\"}}\n\n",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"\\n\"}}\n\n",
+        ).joinToString("")
+        val claudeLines = LineBuffer()
+        val claudeGot = ArrayList<String>()
+        StreamPump.pump(java.io.StringReader(claudeChunks), Provider.CLAUDE, { false }) { delta ->
+            claudeGot.addAll(claudeLines.push(delta))
+        }
+        claudeGot.addAll(claudeLines.finish())
+        assertEquals(listOf("tap 55"), claudeGot)
+
+        // Malformed Claude JSON returns null instead of throwing
+        assertNull(ModelReplies.textFromClaude("not-json"))
+    }
+
+    @Test
+    fun geminiSkipsThoughtPartsAndPreservesWhitespaceDeltas() {
+        val withThought = """{"candidates":[{"content":{"parts":[{"text":"internal reasoning","thought":true},{"text":"scroll down"}]}}]}"""
+        assertEquals("scroll down", ModelReplies.textFromGemini(withThought))
+        assertEquals("scroll down", ModelReplies.deltaFromGemini(withThought))
+
+        val onlyThought = """{"candidates":[{"content":{"parts":[{"text":"thinking...","thought":true}]}}]}"""
+        assertNull(ModelReplies.textFromGemini(onlyThought))
+        assertNull(ModelReplies.deltaFromGemini(onlyThought))
+
+        val newlineDelta = """{"candidates":[{"content":{"parts":[{"text":"\n"}]}}]}"""
+        assertEquals("\n", ModelReplies.deltaFromGemini(newlineDelta))
+    }
+
+    @Test
+    fun trainBookingPrefersAllowedMatchingAppOverDisallowedOne() {
+        val apps = listOf(
+            AppEntry("com.google.android.googlequicksearchbox", "Google"),
+            AppEntry("com.android.chrome", "Chrome"),
+        )
+        // Google is listed first and disallowed, Chrome is allowed -> must pick Chrome
+        val picked = TrainBooking.pickGoogle(apps, setOf("com.android.chrome"))
+        assertTrue(picked is TrainBooking.Pick.Open)
+        assertEquals("com.android.chrome", (picked as TrainBooking.Pick.Open).app.packageName)
+    }
 }
