@@ -464,4 +464,35 @@ class SightlineCoreTests {
         assertEquals("37.7749°N, 122.4194°W", formatLatLon(37.7749, -122.4194, 4))
         assertEquals("22.9068°S, 43.1729°W", formatLatLon(-22.9068, -43.1729, 4))
     }
+
+    @Test
+    fun panoramaProduces14OccludedLayersAnd3dHillshadedReliefBuffer() {
+        // Two-tier mountain range: near hill at 1.2 km + tall ridge at 12 km
+        val dem = object : ElevationSource {
+            override fun sample(latitude: Double, longitude: Double): Double {
+                val d = inverseGeodesic(LatLon(10.0, 76.0), LatLon(latitude, longitude)).distanceM
+                return when {
+                    d in 900.0..1500.0 -> 620.0 + (longitude - 76.0) * 15_000.0
+                    d in 10_500.0..13_500.0 -> 1400.0 + (longitude - 76.0) * 12_000.0
+                    else -> 500.0
+                }
+            }
+            override fun covers(latitude: Double, longitude: Double) = true
+            override fun sourceLabel(latitude: Double, longitude: Double) = "Test3D"
+        }
+        val obs = LatLonHeight(10.0, 76.0, 501.5)
+        val pano = PanoramaEngine.compute(obs, dem, azimuthCount = 360)
+        assertEquals(14, pano.layerCount)
+        assertTrue("Expected 3D relief buffer to be generated", pano.hasRelief)
+        assertEquals(360, pano.reliefWidth)
+        assertEquals(PanoramaEngine.RELIEF_HEIGHT, pano.reliefHeight)
+
+        // Verify both transparent sky pixels AND opaque 3D shaded mountain pixels + white rim exist!
+        val skyCount = pano.reliefPixels.count { (it ushr 24) == 0 }
+        val mountainCount = pano.reliefPixels.count { (it ushr 24) == 255 }
+        val rimCount = pano.reliefPixels.count { (it ushr 24) == 255 && ((it shr 16) and 0xFF) >= 220 }
+        assertTrue("Expected transparent sky pixels above skyline, got $skyCount", skyCount > 1000)
+        assertTrue("Expected opaque 3D hillshaded mountain pixels, got $mountainCount", mountainCount > 1000)
+        assertTrue("Expected crisp white ridge rim pixels, got $rimCount", rimCount > 100)
+    }
 }

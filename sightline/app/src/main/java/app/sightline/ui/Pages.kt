@@ -595,8 +595,10 @@ fun PhotoPeakIdPage(
                     val n = pano.azimuthCount
                     val centerIdx = (((p.headingDeg / pano.stepDeg).roundToInt()) % n + n) % n
                     val halfSteps = ((p.fovDeg * 0.72) / pano.stepDeg).roundToInt().coerceAtMost(n / 2)
-                    for (b in pano.bandElevationsDeg.indices) {
-                        val band = pano.bandElevationsDeg[b]
+                    val layers = pano.visibleLayersDeg
+                    val totalL = layers.size.coerceAtLeast(1)
+                    for (l in layers.indices) {
+                        val band = layers[l]
                         val path = Path()
                         var started = false
                         var prevX = 0f
@@ -607,7 +609,7 @@ fun PhotoPeakIdPage(
                             if (el.isNaN()) { started = false; continue }
                             val hit = projectDirection(az, el.toDouble(), basis, w, h)
                             if (hit.depthM <= 0.4) { started = false; continue }
-                            if (!started || abs(hit.x - prevX) > w * 0.22f) {
+                            if (!started || abs(hit.x - prevX) > w * 0.20f) {
                                 path.moveTo(hit.x, hit.y)
                                 started = true
                             } else {
@@ -615,7 +617,9 @@ fun PhotoPeakIdPage(
                             }
                             prevX = hit.x
                         }
-                        if (started) drawPath(path, palette.sunGold.copy(alpha = 0.85f), style = Stroke(2.2f))
+                        val t = l.toFloat() / (totalL - 1).coerceAtLeast(1)
+                        val alpha = (0.90f - t * 0.55f).coerceIn(0.30f, 0.90f)
+                        if (started) drawPath(path, palette.sunGold.copy(alpha = alpha), style = Stroke((2.2f - t * 1.1f).coerceIn(1.0f, 2.2f)))
                     }
                 }
                 p.landmarks.filter { it.isVisible }.take(20).forEach { lm ->

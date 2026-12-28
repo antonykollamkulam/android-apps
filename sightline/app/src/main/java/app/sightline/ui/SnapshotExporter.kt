@@ -66,7 +66,7 @@ object SnapshotExporter {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        // 1. Background (photo/camera frame or rich atmospheric panorama sky)
+        // 1. Background (photo/camera frame or velvety PeakFinder dark studio sky + 3D hillshaded relief!)
         if (background != null) {
             val scale = maxOf(w.toFloat() / background.width, h.toFloat() / background.height)
             val dw = background.width * scale
@@ -76,128 +76,191 @@ object SnapshotExporter {
             canvas.drawBitmap(background, null, RectF(left, top, left + dw, top + dh), Paint(Paint.FILTER_BITMAP_FLAG))
         } else {
             val skyPaint = Paint().apply {
-                shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.parseColor("#0A1526"), Color.parseColor("#1D3956"), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.parseColor("#191B1F"), Color.parseColor("#23262C"), Shader.TileMode.CLAMP)
             }
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), skyPaint)
+            if (panorama != null && panorama.hasRelief) {
+                val pose = basis.toPose()
+                val hfov = basis.horizontalFovDeg.coerceIn(5.0, 140.0)
+                val vfov = Math.toDegrees(2.0 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(hfov / 2.0)) * (h.toFloat() / w.coerceAtLeast(1))))
+                val pxPerDegX = w / hfov.toFloat()
+                val pxPerDegY = h / vfov.toFloat()
+                val overscanDeg = (hfov * 0.68).coerceAtMost(175.0)
+                val spanDeg = overscanDeg * 2.0
+                val azStart = wrap360(pose.headingDeg - overscanDeg)
+                val dstLeft = (w / 2f) - (overscanDeg.toFloat() * pxPerDegX)
+                val dstTop = (h / 2f) - (panorama.reliefMaxElevDeg - pose.pitchDeg.toFloat()) * pxPerDegY
+                val dstBottom = (h / 2f) - (panorama.reliefMinElevDeg - pose.pitchDeg.toFloat()) * pxPerDegY
+                val reliefBmp = Bitmap.createBitmap(panorama.reliefPixels, panorama.reliefWidth, panorama.reliefHeight, Bitmap.Config.ARGB_8888)
+                val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+                canvas.save()
+                canvas.rotate(pose.rollDeg.toFloat(), w / 2f, h / 2f)
+                if (dstBottom < h + 200f) {
+                    val groundPaint = Paint().apply { color = Color.parseColor("#131417") }
+                    canvas.drawRect(-w * 0.4f, dstBottom - 2f, w * 1.4f, h + 300f, groundPaint)
+                }
+                val rw = panorama.reliefWidth
+                val rh = panorama.reliefHeight
+                val azEnd = azStart + spanDeg
+                if (azEnd <= 360.0) {
+                    val srcX = ((azStart / 360.0) * rw).roundToInt().coerceIn(0, rw - 1)
+                    val srcW = ((spanDeg / 360.0) * rw).roundToInt().coerceIn(1, rw - srcX)
+                    val dstW = spanDeg.toFloat() * pxPerDegX
+                    canvas.drawBitmap(reliefBmp, android.graphics.Rect(srcX, 0, srcX + srcW, rh), RectF(dstLeft, dstTop, dstLeft + dstW, dstBottom), filterPaint)
+                } else {
+                    val deg1 = 360.0 - azStart
+                    val deg2 = azEnd - 360.0
+                    val srcX1 = ((azStart / 360.0) * rw).roundToInt().coerceIn(0, rw - 1)
+                    val dstW1 = deg1.toFloat() * pxPerDegX
+                    canvas.drawBitmap(reliefBmp, android.graphics.Rect(srcX1, 0, rw, rh), RectF(dstLeft, dstTop, dstLeft + dstW1, dstBottom), filterPaint)
+                    val srcW2 = ((deg2 / 360.0) * rw).roundToInt().coerceIn(1, rw)
+                    val dstW2 = deg2.toFloat() * pxPerDegX
+                    canvas.drawBitmap(reliefBmp, android.graphics.Rect(0, 0, srcW2, rh), RectF(dstLeft + dstW1, dstTop, dstLeft + dstW1 + dstW2, dstBottom), filterPaint)
+                }
+                canvas.restore()
+                reliefBmp.recycle()
+            }
         }
 
-        // 2. PeakFinder ridge silhouettes (monotonic left-to-right azimuth order -> zero 0°/360° North seam!)
+        // 2. Smooth 14-layer front-to-back occluded PeakFinder ridgelines (zero North 0°/360° seam!)
         if (panorama != null && panorama.hasTerrain) {
-            val bandAlpha = if (background != null) 75 else 210
-            val fillColors = intArrayOf(
-                Color.argb(bandAlpha, 29, 52, 74),
-                Color.argb(bandAlpha, 25, 44, 63),
-                Color.argb(bandAlpha, 21, 37, 54),
-                Color.argb(bandAlpha, 17, 29, 43),
-                Color.argb(bandAlpha, 11, 19, 29),
-            )
-            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 2.6f
-                color = Color.argb(215, 165, 218, 255)
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
             }
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
 
-            val halfSteps = ceil((basis.horizontalFovDeg * 0.72) / panorama.stepDeg).toInt().coerceAtMost(panorama.azimuthCount / 2)
+            val halfSteps = ceil((basis.horizontalFovDeg * 0.70) / panorama.stepDeg).toInt().coerceAtMost(panorama.azimuthCount / 2)
             val centerIdx = ((wrap360(headingDeg) / panorama.stepDeg).roundToInt()) % panorama.azimuthCount
+            val layers = panorama.visibleLayersDeg
+            val totalLayers = layers.size.coerceAtLeast(1)
+            val scaleFactor = w / 1080f
 
-            for (b in panorama.bandElevationsDeg.indices) {
-                val band = panorama.bandElevationsDeg[b]
-                val ridgePath = Path()
-                val fillPath = Path()
-                var started = false
-                var firstX = 0f
-                var lastX = 0f
-
-                fun closeFillSegment() {
-                    if (!started) return
-                    fillPath.lineTo(lastX, h.toFloat())
-                    fillPath.lineTo(firstX, h.toFloat())
-                    fillPath.close()
-                    started = false
-                }
-
+            fun drawLayer(elevs: FloatArray, depthFrac: Float, isMain: Boolean) {
+                val path = Path()
+                var segCount = 0
+                var prevX = 0f
+                var prevY = 0f
                 for (step in -halfSteps..halfSteps) {
                     val i = ((centerIdx + step) % panorama.azimuthCount + panorama.azimuthCount) % panorama.azimuthCount
-                    val el = band[i]
+                    val el = elevs[i]
                     if (el.isNaN()) {
-                        closeFillSegment()
+                        if (segCount >= 2) path.lineTo(prevX, prevY)
+                        segCount = 0
                         continue
                     }
                     val az = i * panorama.stepDeg
                     val hit = projectDirection(az, el.toDouble(), basis, w.toFloat(), h.toFloat())
                     if (hit.depthM <= 0.4) {
-                        closeFillSegment()
+                        if (segCount >= 2) path.lineTo(prevX, prevY)
+                        segCount = 0
                         continue
                     }
-                    if (!started || abs(hit.x - lastX) > w * 0.22f) {
-                        closeFillSegment()
-                        ridgePath.moveTo(hit.x, hit.y)
-                        fillPath.moveTo(hit.x, h.toFloat())
-                        fillPath.lineTo(hit.x, hit.y)
-                        firstX = hit.x
-                        started = true
+                    if (segCount == 0 || abs(hit.x - prevX) > w * 0.14f) {
+                        if (segCount >= 2) path.lineTo(prevX, prevY)
+                        path.moveTo(hit.x, hit.y)
+                        segCount = 1
+                    } else if (segCount == 1) {
+                        path.lineTo(hit.x, hit.y)
+                        segCount = 2
                     } else {
-                        ridgePath.lineTo(hit.x, hit.y)
-                        fillPath.lineTo(hit.x, hit.y)
+                        path.quadTo(prevX, prevY, (prevX + hit.x) * 0.5f, (prevY + hit.y) * 0.5f)
+                        segCount++
                     }
-                    lastX = hit.x
+                    prevX = hit.x
+                    prevY = hit.y
                 }
-                closeFillSegment()
+                if (segCount >= 2) path.lineTo(prevX, prevY)
 
-                fillPaint.color = fillColors[b]
-                canvas.drawPath(fillPath, fillPaint)
-                canvas.drawPath(ridgePath, strokePaint)
+                val alpha = if (isMain) 245 else ((218 - depthFrac * 145).toInt().coerceIn(60, 225))
+                val sw = (if (isMain) 2.5f else (2.1f - depthFrac * 1.0f).coerceIn(1.0f, 2.1f)) * scaleFactor
+                if (background != null) {
+                    haloPaint.strokeWidth = sw + 1.8f * scaleFactor
+                    haloPaint.color = Color.argb((alpha * 0.42f).toInt(), 255, 255, 255)
+                    canvas.drawPath(path, haloPaint)
+                    linePaint.strokeWidth = sw
+                    linePaint.color = Color.argb(alpha, 16, 19, 24)
+                    canvas.drawPath(path, linePaint)
+                } else {
+                    linePaint.strokeWidth = sw
+                    linePaint.color = Color.argb(if (isMain) 240 else (alpha * 0.72f).toInt(), 243, 246, 250)
+                    canvas.drawPath(path, linePaint)
+                }
             }
+
+            for (l in layers.indices) {
+                drawLayer(layers[l], l.toFloat() / (totalLayers - 1).coerceAtLeast(1).toFloat(), isMain = false)
+            }
+            drawLayer(panorama.horizonDeg, 0f, isMain = true)
         }
 
-        // 3. Anti-overlap Peak & Landmark Labels
-        val labelBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(195, 14, 21, 30) }
-        val stemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 90, 180, 255); strokeWidth = 2.4f }
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // 3. PeakFinder-style 45°-angled dark peak pills with straight vertical white hairline stems!
+        val scaleFactor = w / 1080f
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(210, 18, 20, 24) }
+        val stemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 240, 244, 248)
+            strokeWidth = 1.6f * scaleFactor
+        }
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 26f
+            textSize = 23f * scaleFactor
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#B8CBE0")
-            textSize = 20f
+        val elevPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#B8C0CC")
+            textSize = 19f * scaleFactor
         }
 
-        val placedBoxes = ArrayList<RectF>()
+        val placedX = ArrayList<Float>()
+        val minSpacing = 76f * scaleFactor
+        val galleryY = h * 0.28f
         for (lm in landmarks.filter { it.isVisible || it.place.isHome }.take(35)) {
+            if (placedX.size >= 14) break
             val hit = projectDirection(lm.bearingDeg, lm.apparentElevationDeg, basis, w.toFloat(), h.toFloat())
-            if (!hit.onScreen || hit.y > h - 150f || hit.y < 80f) continue
-            val elevPart = lm.place.elevationM?.let { " · ${formatMeters(it, imperial)}" }.orEmpty()
-            val sub = "${formatDistance(lm.distanceM, imperial)}$elevPart"
-            val textW = maxOf(titlePaint.measureText(lm.place.name), subPaint.measureText(sub), 120f) + 28f
-            val boxH = 62f
-            var boxY = (hit.y - 105f).coerceAtLeast(36f)
-            val boxX = (hit.x - textW / 2f).coerceIn(16f, (w - textW - 16f).coerceAtLeast(16f))
-            var rect = RectF(boxX, boxY, boxX + textW, boxY + boxH)
-            var tries = 0
-            while (placedBoxes.any { RectF.intersects(it, rect) } && tries < 4) {
-                boxY -= (boxH + 10f)
-                rect = RectF(boxX, boxY, boxX + textW, boxY + boxH)
-                tries++
-            }
-            if (boxY < 20f || placedBoxes.any { RectF.intersects(it, rect) }) continue
-            placedBoxes += rect
+            if (!hit.onScreen || hit.y > h - 140f * scaleFactor || hit.y < 100f * scaleFactor) continue
+            if (placedX.any { abs(it - hit.x) < minSpacing }) continue
+            placedX += hit.x
 
-            canvas.drawLine(hit.x, hit.y, rect.centerX(), rect.bottom, stemPaint)
-            canvas.drawCircle(hit.x, hit.y, 6f, stemPaint)
-            canvas.drawRoundRect(rect, 14f, 14f, labelBg)
-            canvas.drawText(lm.place.name, rect.left + 14f, rect.top + 28f, titlePaint)
-            canvas.drawText(sub, rect.left + 14f, rect.top + 52f, subPaint)
+            val stemTopY = if (background == null) {
+                minOf(hit.y - 42f * scaleFactor, galleryY).coerceAtLeast(95f * scaleFactor)
+            } else {
+                (hit.y - 36f * scaleFactor).coerceAtLeast(95f * scaleFactor)
+            }
+            canvas.drawLine(hit.x, hit.y, hit.x, stemTopY, stemPaint)
+            canvas.drawCircle(hit.x, hit.y, 3.5f * scaleFactor, stemPaint)
+
+            val nameStr = lm.place.name
+            val elevStr = lm.place.elevationM?.let { " " + formatMeters(it, imperial).replace(" ", "") }.orEmpty()
+            val nameW = namePaint.measureText(nameStr)
+            val elevW = if (elevStr.isNotEmpty()) elevPaint.measureText(elevStr) else 0f
+            val pillW = nameW + elevW + 28f * scaleFactor
+            val pillH = 38f * scaleFactor
+
+            canvas.save()
+            canvas.translate(hit.x, stemTopY)
+            canvas.rotate(-45f)
+            val rect = RectF(-10f * scaleFactor, -pillH / 2f, pillW - 10f * scaleFactor, pillH / 2f)
+            canvas.drawRoundRect(rect, pillH / 2f, pillH / 2f, pillBg)
+            val baseline = 7f * scaleFactor
+            canvas.drawText(nameStr, 4f * scaleFactor, baseline, namePaint)
+            if (elevStr.isNotEmpty()) {
+                canvas.drawText(elevStr, 4f * scaleFactor + nameW, baseline, elevPaint)
+            }
+            canvas.restore()
         }
 
         // 4. Crisp telemetry watermark strip at bottom (hemisphere-aware + auto-fit width!)
-        val footerH = 104f
-        val footerPaint = Paint().apply { color = Color.argb(225, 10, 15, 22) }
+        val footerH = 92f * scaleFactor
+        val footerPaint = Paint().apply { color = Color.argb(220, 16, 18, 22) }
         canvas.drawRect(0f, h - footerH, w.toFloat(), h.toFloat(), footerPaint)
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#5BB4FF")
-            textSize = 30f
+            color = Color.parseColor("#0EA5E9")
+            textSize = 26f * scaleFactor
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

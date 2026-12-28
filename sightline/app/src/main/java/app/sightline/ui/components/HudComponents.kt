@@ -49,11 +49,129 @@ import app.sightline.core.geo.wrap360
 import app.sightline.ui.AccuracyLevel
 import app.sightline.ui.VisibleLandmark
 import app.sightline.ui.theme.LocalSightlinePalette
+import androidx.compose.ui.geometry.Size
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * PeakFinder-style Ultra-Clean Circular Compass Rose:
+ * 46dp frosted dark dial in the top-right corner showing a live cyan camera FOV sector,
+ * crisp 4-point compass star, subtle Home/Target rim ticks, and compact heading badge underneath!
+ */
+@Composable
+fun CircularCompassDial(
+    headingDeg: Double,
+    fovDeg: Double,
+    magneticInterference: Boolean,
+    gyroHold: Boolean,
+    targetBearingDeg: Double?,
+    homeBearingDeg: Double?,
+    useMagneticNorth: Boolean = false,
+    declinationDeg: Double = 0.0,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSightlinePalette.current
+    val readoutHeading = if (useMagneticNorth) wrap360(headingDeg - declinationDeg) else wrap360(headingDeg)
+    val rimColor = when {
+        gyroHold -> Color(0xFF0EA5E9)
+        magneticInterference -> palette.danger
+        else -> Color.White.copy(alpha = 0.16f)
+    }
+
+    Column(
+        modifier = modifier.clickable { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Color(0xC814161A))
+                .border(1.2.dp, rimColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2f
+                val c = Offset(size.width / 2f, size.height / 2f)
+
+                // Cyan camera FOV cone pointing in the current heading (North = top / -90°)
+                val sweep = fovDeg.coerceIn(22.0, 95.0).toFloat()
+                val startAngle = (headingDeg - 90.0 - sweep / 2.0).toFloat()
+                drawArc(
+                    color = Color(0xFF0EA5E9).copy(alpha = 0.85f),
+                    startAngle = startAngle,
+                    sweepAngle = sweep,
+                    useCenter = true,
+                    topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                    size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
+                )
+
+                // Subtle home bearing emerald dot on outer rim
+                homeBearingDeg?.let { az ->
+                    val rad = Math.toRadians(az - 90.0)
+                    val hx = c.x + (cos(rad) * (r - 4.dp.toPx())).toFloat()
+                    val hy = c.y + (sin(rad) * (r - 4.dp.toPx())).toFloat()
+                    drawCircle(palette.success, 2.5.dp.toPx(), Offset(hx, hy))
+                }
+
+                // Active target bright amber dot on outer rim
+                targetBearingDeg?.let { az ->
+                    val rad = Math.toRadians(az - 90.0)
+                    val tx = c.x + (cos(rad) * (r - 4.dp.toPx())).toFloat()
+                    val ty = c.y + (sin(rad) * (r - 4.dp.toPx())).toFloat()
+                    drawCircle(palette.warning, 3.dp.toPx(), Offset(tx, ty))
+                }
+
+                // Crisp white 4-point compass rose star (North-up)
+                val starOuter = r * 0.72f
+                val starInner = r * 0.22f
+                val star = Path().apply {
+                    moveTo(c.x, c.y - starOuter) // N
+                    lineTo(c.x + starInner, c.y - starInner)
+                    lineTo(c.x + starOuter, c.y) // E
+                    lineTo(c.x + starInner, c.y + starInner)
+                    lineTo(c.x, c.y + starOuter) // S
+                    lineTo(c.x - starInner, c.y + starInner)
+                    lineTo(c.x - starOuter, c.y) // W
+                    lineTo(c.x - starInner, c.y - starInner)
+                    close()
+                }
+                drawPath(star, Color.White)
+                drawCircle(Color(0xFF14161A), 2.5.dp.toPx(), c)
+                drawCircle(Color(0xFF0EA5E9), 1.4.dp.toPx(), c)
+            }
+        }
+        Spacer(Modifier.height(3.dp))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xC814161A))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (magneticInterference || gyroHold) {
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(if (gyroHold) Color(0xFF0EA5E9) else palette.danger)
+                )
+            }
+            Text(
+                text = "${readoutHeading.roundToInt() % 360}°${if (useMagneticNorth) "M" else ""}",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 11.sp,
+            )
+        }
+    }
+}
 
 /**
  * Redesigned Cockpit Compass Tape:
