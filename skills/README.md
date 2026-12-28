@@ -91,3 +91,21 @@ Ask Trading is provided for information and education only. **It is not financia
 
 - The skills are released under the [MIT Licence](https://github.com/antonykollamkulam/android-apps/blob/main/LICENSE).
 - The `trader-*` skills are adapted from [Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) and are credited to Jake Schincariol. They keep his MIT licence, included in the zip as `skills/LICENSE-day-trader-skill.txt`.
+
+## 🕘 Version history
+
+Newest first.
+
+### v1.1.0 (28 December 2026)
+
+- **NSE support:** Yahoo NSE/BSE tickers fixed (`.NS`/`.BO` suffixes kept, `M&M.NS` URL-encoded), and a new NSE/IST mode (`--market auto|us|nse`) with 09:15–15:30 IST hours, 2026–2027 NSE holidays, a 15:10 IST flat-by cutoff and `₹` formatting.
+- **Order approval fix:** in `ticket.py`, every number in your yes must match the order, so "yes buy 80 shares" no longer confirms an 8-share order. Also fixed a `TypeError` on orders without a limit price, duplicate FIFO lot ids, NaN/infinite values, and declining an order that was already placed.
+- **Alerts fixes:** NSE suffixes kept in Yahoo URLs, fallback to Yahoo's query1 host, invalid alert values rejected, reminder times no longer wrap past midnight on early-close days, and unreadable Stooq data gives a clear error.
+- **New helper scripts:** `trader-exit/exit.py` and `trader-risk/check.py`, completing scan → entry → exit → risk → ticket → alerts.
+- Skill frontmatter names now match their folder names. Added `tests/test_skills.py` (18/18 tests passing).
+- Download: [ask-trading-v1.1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.1.0/ask-trading-v1.1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.1.0)), 89,500 bytes, SHA-256 `5589d843be1a411c67033301799362f2540a6eb4f7636b2521db78baf2c109be`
+
+### v1.0 (21 December 2026)
+
+- First Ask Trading release on GitHub: assistant skills for trading and NSE research, plus one for astrophotography processing.
+- Download: [ask-trading-v1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.0/ask-trading-v1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.0)), 73,449 bytes, SHA-256 `fbfcb3b1c242b4781cabfba5143e4a423991627ce63535e6b2ad9f7796cda9f2`
