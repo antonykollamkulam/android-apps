@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/paper">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Setup"
+            android:textColor="@color/ink"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:lineSpacingExtra="3dp"
+            android:text="Tailspin works through an accessibility service. You turn that on. The app cannot grant it for you.\n\n1. Tap Enable accessibility.\n2. On Android 13 and later, if the switch is greyed out, open Settings, Apps, Tailspin, the three-dot menu, and Allow restricted settings. Then come back.\n3. Open Accessibility, then Tailspin, and turn it on. Read the system message and confirm.\n4. Come back and open Allowed apps. Turn on only the apps it may read and use.\n\nIt will not read or tap an app that is off. Before a tap that would send, post, delete, or pay, it stops and asks you. Stop ends the current action."
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/open_accessibility"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="18dp"
+            android:text="Enable accessibility"
+            android:textAllCaps="false" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/open_allowlist"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:text="Allowed apps"
+            android:textAllCaps="false" />
+    </LinearLayout>
+</ScrollView>

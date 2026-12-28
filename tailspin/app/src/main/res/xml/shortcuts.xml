@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="ask"
+        android:shortcutShortLabel="@string/shortcut_ask"
+        android:shortcutLongLabel="@string/shortcut_ask_long">
+        <intent
+            android:action="app.phoneagent.ASK"
+            android:targetClass="app.phoneagent.ui.MainActivity"
+            android:targetPackage="app.phoneagent" />
+    </shortcut>
+</shortcuts>

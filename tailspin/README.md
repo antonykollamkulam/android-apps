@@ -34,3 +34,15 @@ Release page: [Tailspin v1.5.0](https://github.com/antonykollamkulam/android-app
 2. Open the downloaded file (from the download notification, or from **Files > Downloads**).
 3. If Android says installing from this source isn't allowed, tap **Settings**, turn on **Allow from this source**, then go back.
 4. Tap **Install**, then **Open**.
+
+## Source code
+
+The Tailspin v1.5.0 source code is in this folder, next to this README. The project's own README from the source is kept as [README-source.md](README-source.md).
+
+To build a release APK, use your own signing key. The build reads the key from `keystore/keystore.properties` (and the keystore file it names) if that file exists. That folder is not in this repository.
+
+```bash
+./gradlew assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/app-release.apk`.

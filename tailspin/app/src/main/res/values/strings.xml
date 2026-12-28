@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tailspin</string>
+    <string name="allowed_apps">Allowed apps</string>
+    <string name="remote">Remote</string>
+    <string name="setup">Setup</string>
+    <string name="shortcut_ask">Ask</string>
+    <string name="shortcut_ask_long">Ask Tailspin</string>
+    <string name="accessibility_service_description">Tailspin reads the screen and taps and types only in the apps you turn on in Allowed apps. You turn this service on yourself. It asks you on the phone before it sends, posts, deletes, pays, or types a password or code. It does not read apps you have not allowed, including Settings, the installer, and permission dialogs, unless you turn those on. Turn it off here any time.</string>
+</resources>

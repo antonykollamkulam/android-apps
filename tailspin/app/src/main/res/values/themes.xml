@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PhoneAgent" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/go</item>
+        <item name="colorOnPrimary">@color/card</item>
+        <item name="colorSecondary">@color/stop</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
+    </style>
+</resources>

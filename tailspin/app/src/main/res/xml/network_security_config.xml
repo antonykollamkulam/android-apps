@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- The default mailbox is https://ntfy.sh. Cleartext is allowed so a server you type can be http. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

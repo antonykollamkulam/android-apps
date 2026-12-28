@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The mailbox URL is typed by the person using the phone. HTTPS is the default.
+         Cleartext stays available so a free server they already run can be used. -->
+    <issue id="UsesCleartextTraffic" severity="ignore" />
+    <!-- Remote mode polls an outbound mailbox. The person opts in from the Remote screen. -->
+    <issue id="BatteryLife" severity="ignore" />
+</lint>
