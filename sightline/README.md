@@ -28,11 +28,11 @@ Sightline turns your phone's camera into a viewfinder for places. Search for a p
 
 ## Download
 
-**[Download Sightline-v2.0.3.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.0.3/Sightline-v2.0.3.apk)** (version 2.0.3, 51,269,438 bytes)
+**[Download Sightline-v2.1.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.1.0/Sightline-v2.1.0.apk)** (version 2.1.0, 51,236,670 bytes)
 
-Release page: [Sightline v2.0.3](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.0.3)
+Release page: [Sightline v2.1.0](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.1.0)
 
-SHA-256: `b13dc106244f348f3651b1c10f42b3105f30ca71910cf83634c4249e7fd9f534`
+SHA-256: `cebdba1c07f425aca5469375188206cb250918d9676030669aca93b9de7c8672`
 
 ## Install on Android
 
@@ -65,6 +65,12 @@ Terrain and place data and photos are credited in the app's Settings screen: SRT
 ## Version history
 
 Newest first.
+
+### v2.1.0 (28 December 2026)
+
+- **New:** a 3D shaded mountain relief view built from real terrain data (sunlit slopes, shaded valleys, haze, bright ridge outlines), switched on and off with the cyan Camera button at the top left; up to 14 smooth ridge lines from 60 m to 115 km that hide correctly behind nearer hills; slim slanted peak labels so 8 to 14 peaks fit cleanly; a cleaner layout with the compass rose and field-of-view cone at the top right, Search and one-tap Find Home at the bottom left, a coordinates and elevation bar at the bottom centre, and Layers with one-tap drag-to-align at the bottom right.
+- Updates in place from v2.0.2 or v2.0.3 (Settings > Check for Updates). From v2.0.1, uninstall once first.
+- Download: [Sightline-v2.1.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.1.0/Sightline-v2.1.0.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.1.0))
 
 ### v2.0.3 (27 December 2026)
 
