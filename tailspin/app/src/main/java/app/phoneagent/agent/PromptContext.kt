@@ -21,8 +21,13 @@ object PromptContext {
             ?.take(80)
             .orEmpty()
         val changed = if (region.isNullOrBlank()) "none" else region
+        // A reply to an "ask" question is kept whole; only the original goal is shortened.
+        val (goal, reply) = AgentLoop.splitReply(request)
         val sb = StringBuilder()
-        sb.append("Request: ").append(request.trim().take(220))
+        sb.append("Request: ").append(goal.trim().take(220))
+        if (!reply.isNullOrBlank()) {
+            sb.append("\nUser reply: ").append(reply.trim().take(220))
+        }
         if (!currentApp.isNullOrBlank()) {
             sb.append("\nFront: ").append(currentApp.take(60))
         }

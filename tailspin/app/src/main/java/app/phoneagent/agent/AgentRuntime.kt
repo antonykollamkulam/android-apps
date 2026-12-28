@@ -61,6 +61,14 @@ class AgentRuntime(private val app: Context) {
     @Volatile
     private var pendingGoal: String? = null
 
+    /** Answers already given to earlier "ask" questions of [pendingGoal]. */
+    @Volatile
+    private var pendingReplies: String? = null
+
+    /** Answers that belong to the goal now running, kept so a further "ask" does not lose them. */
+    @Volatile
+    private var goalReplies: String? = null
+
     @Volatile
     private var tripDestination: String? = null
 
@@ -77,6 +85,9 @@ class AgentRuntime(private val app: Context) {
     fun awaitingPlace(): Boolean = awaitingPlace
 
     fun awaitingReply(): Boolean = awaitingPlace || awaitingAnswer
+
+    /** True while Tailspin waits for the answer to its own "ask" question. */
+    fun awaitingAnswer(): Boolean = awaitingAnswer
 
     fun releaseKill() {
         killed = false
@@ -119,6 +130,8 @@ class AgentRuntime(private val app: Context) {
         awaitingLogin = false
         awaitingAnswer = false
         pendingGoal = null
+        pendingReplies = null
+        goalReplies = null
         redirect.set(false)
         pause.set(false)
         stop.set(true)
@@ -324,17 +337,23 @@ class AgentRuntime(private val app: Context) {
             awaitingPlace = false
         }
         var effectiveCommand = command
+        goalReplies = null
         if (awaitingAnswer) {
-            val local = CommandParser.parse(command)
-            if (local.steps != null) {
-                awaitingAnswer = false
-                pendingGoal = null
-            } else {
-                val original = pendingGoal
-                awaitingAnswer = false
-                pendingGoal = null
-                if (!original.isNullOrBlank()) {
-                    effectiveCommand = "$original (User reply: ${command.trim()})"
+            val local = CommandParser.parse(command).steps != null
+            val original = pendingGoal
+            val earlier = pendingReplies
+            awaitingAnswer = false
+            pendingGoal = null
+            pendingReplies = null
+            when (val decision = AgentLoop.pendingReply(command, local)) {
+                is AgentLoop.PendingReply.Cancel ->
+                    return TaskResult("cancelled", "Okay, I dropped that question. Nothing else was done.", null, null)
+                is AgentLoop.PendingReply.NewTask -> effectiveCommand = decision.command
+                is AgentLoop.PendingReply.Answer -> {
+                    if (!original.isNullOrBlank()) {
+                        effectiveCommand = AgentLoop.withReply(original, earlier, decision.text)
+                        goalReplies = AgentLoop.splitReply(effectiveCommand).second
+                    }
                 }
             }
         }
@@ -464,11 +483,17 @@ class AgentRuntime(private val app: Context) {
                 val prompt = if (turn == 1) {
                     initialPrompt
                 } else {
-                    val observed = readAllowedScreen(forceFull = forceFullNext)
+                    var observed = readAllowedScreen(forceFull = forceFullNext)
+                    if (observed == UNCHANGED) {
+                        // Give a slow screen time to settle, then look again before counting no progress.
+                        delay(SETTLE_RECHECK_MS)
+                        if (stop.get() || pause.get() || killed) return executor.withTiming(haltedResult())
+                        observed = readAllowedScreen(forceFull = false)
+                    }
                     val screenText = if (observed == UNCHANGED) {
                         consecutiveUnchanged++
                         if (consecutiveUnchanged >= MAX_UNCHANGED_TURNS) {
-                            return executor.finish()
+                            return AgentLoop.unfinished(executor.finish(), AgentLoop.STUCK)
                         }
                         readAllowedScreen(forceFull = true)
                     } else {
@@ -524,7 +549,7 @@ class AgentRuntime(private val app: Context) {
                     turnSteps++
                     totalRan++
                     if (outcome != null) {
-                        if (outcome.status == "error") {
+                        if (AgentLoop.isRecoverable(outcome)) {
                             history.add("Error (${step.op}): ${outcome.message.lineSequence().firstOrNull().orEmpty()}")
                             turnError = outcome
                         } else {
@@ -541,7 +566,9 @@ class AgentRuntime(private val app: Context) {
 
                 hardTerminal?.let { return executor.withTiming(it) }
                 askQuestion?.let { q ->
-                    pendingGoal = goal
+                    val (originalGoal, answers) = AgentLoop.splitReply(goal)
+                    pendingGoal = originalGoal
+                    pendingReplies = answers ?: goalReplies
                     awaitingAnswer = true
                     return executor.withTiming(TaskResult("paused", q, null, null))
                 }
@@ -571,17 +598,19 @@ class AgentRuntime(private val app: Context) {
                         val message = failure ?: "The model did not return a command Tailspin can run."
                         return TaskResult("error", message, null, null)
                     }
-                    break
+                    if (!failure.isNullOrBlank()) {
+                        return AgentLoop.unfinished(executor.finish(), AgentLoop.MODEL_FAILED + "\n" + failure, "error")
+                    }
+                    return AgentLoop.unfinished(executor.finish(), AgentLoop.NO_MORE_STEPS)
                 }
                 consecutiveErrors = 0
                 forceFullNext = false
                 if (!failure.isNullOrBlank()) {
-                    val done = executor.finish()
-                    return done.copy(message = done.message + "\n" + failure)
+                    return AgentLoop.unfinished(executor.finish(), AgentLoop.MODEL_FAILED + "\n" + failure, "error")
                 }
                 delay(250)
             }
-            return executor.finish()
+            return AgentLoop.unfinished(executor.finish(), AgentLoop.TURN_LIMIT)
         } finally {
             if (wake.isHeld) wake.release()
         }
@@ -882,6 +911,7 @@ class AgentRuntime(private val app: Context) {
         private const val MAX_AGENT_TURNS = 10
         private const val MAX_CONSECUTIVE_ERRORS = 2
         private const val MAX_UNCHANGED_TURNS = 2
+        private const val SETTLE_RECHECK_MS = 1_000L
 
         fun from(context: Context): AgentRuntime = (context.applicationContext as PhoneAgentApp).runtime
     }

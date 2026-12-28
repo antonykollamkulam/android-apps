@@ -262,7 +262,7 @@ class TaskExecutor(
             val found = findTwice(actions, label, exact = false) ?: continue
             if (haltedNow()) return halted()
             if (SensitiveAction.requiresConfirmation(found.label)) {
-                return TaskResult("error", "That media control looks like a send, delete, or pay. It was not tapped.", null, null)
+                return TaskResult("refused", "That media control looks like a send, delete, or pay. It was not tapped.", null, null)
             }
             val tapped = actions.performTap(found)
             if (tapped) {
