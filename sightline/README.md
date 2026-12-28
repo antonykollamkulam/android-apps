@@ -69,7 +69,7 @@ Newest first.
 ### v2.1.0 (28 December 2026)
 
 - **New:** a 3D shaded mountain relief view built from real terrain data (sunlit slopes, shaded valleys, haze, bright ridge outlines), switched on and off with the cyan Camera button at the top left; up to 14 smooth ridge lines from 60 m to 115 km that hide correctly behind nearer hills; slim slanted peak labels so 8 to 14 peaks fit cleanly; a cleaner layout with the compass rose and field-of-view cone at the top right, Search and one-tap Find Home at the bottom left, a coordinates and elevation bar at the bottom centre, and Layers with one-tap drag-to-align at the bottom right.
-- Updates in place from v2.0.2 or v2.0.3 (Settings > Check for Updates). From v2.0.1, uninstall once first.
+- Updates in place from v2.0.3 (Settings > Check for Updates). From v2.0.2 or earlier, uninstall Sightline once first, because those builds used a different signing key.
 - Download: [Sightline-v2.1.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.1.0/Sightline-v2.1.0.apk) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/sightline-v2.1.0))
 
 ### v2.0.3 (27 December 2026)
