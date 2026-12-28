@@ -23,6 +23,16 @@ object SpeechAddress {
         return text
     }
 
+    /**
+     * A reply while Tailspin waits for the answer to its own "ask" question.
+     * Short replies such as "yes", "no", "ok" or "sure" are answers here, not chatter.
+     */
+    fun answerReply(transcript: String): String? {
+        val text = typed(transcript).trim()
+        if (text.isEmpty() || isStop(text)) return null
+        return text
+    }
+
     /** Text the person typed and submitted. The wake word is optional. */
     fun typed(transcript: String): String {
         val text = transcript.trim()

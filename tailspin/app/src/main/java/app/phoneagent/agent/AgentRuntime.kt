@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -55,6 +56,20 @@ class AgentRuntime(private val app: Context) {
     private var awaitingLogin = false
 
     @Volatile
+    private var awaitingAnswer = false
+
+    @Volatile
+    private var pendingGoal: String? = null
+
+    /** Answers already given to earlier "ask" questions of [pendingGoal]. */
+    @Volatile
+    private var pendingReplies: String? = null
+
+    /** Answers that belong to the goal now running, kept so a further "ask" does not lose them. */
+    @Volatile
+    private var goalReplies: String? = null
+
+    @Volatile
     private var tripDestination: String? = null
 
     @Volatile
@@ -68,6 +83,11 @@ class AgentRuntime(private val app: Context) {
         private set
 
     fun awaitingPlace(): Boolean = awaitingPlace
+
+    fun awaitingReply(): Boolean = awaitingPlace || awaitingAnswer
+
+    /** True while Tailspin waits for the answer to its own "ask" question. */
+    fun awaitingAnswer(): Boolean = awaitingAnswer
 
     fun releaseKill() {
         killed = false
@@ -108,6 +128,10 @@ class AgentRuntime(private val app: Context) {
         pendingHeardAt = 0L
         awaitingPlace = false
         awaitingLogin = false
+        awaitingAnswer = false
+        pendingGoal = null
+        pendingReplies = null
+        goalReplies = null
         redirect.set(false)
         pause.set(false)
         stop.set(true)
@@ -312,7 +336,28 @@ class AgentRuntime(private val app: Context) {
             }
             awaitingPlace = false
         }
-        val plan = resolve(command)
+        var effectiveCommand = command
+        goalReplies = null
+        if (awaitingAnswer) {
+            val local = CommandParser.parse(command).steps != null
+            val original = pendingGoal
+            val earlier = pendingReplies
+            awaitingAnswer = false
+            pendingGoal = null
+            pendingReplies = null
+            when (val decision = AgentLoop.pendingReply(command, local)) {
+                is AgentLoop.PendingReply.Cancel ->
+                    return TaskResult("cancelled", "Okay, I dropped that question. Nothing else was done.", null, null)
+                is AgentLoop.PendingReply.NewTask -> effectiveCommand = decision.command
+                is AgentLoop.PendingReply.Answer -> {
+                    if (!original.isNullOrBlank()) {
+                        effectiveCommand = AgentLoop.withReply(original, earlier, decision.text)
+                        goalReplies = AgentLoop.splitReply(effectiveCommand).second
+                    }
+                }
+            }
+        }
+        val plan = resolve(effectiveCommand)
         val result = when (plan) {
             is Plan.NeedKey -> TaskResult("error", plan.message, null, null)
             is Plan.Failed -> {
@@ -333,7 +378,7 @@ class AgentRuntime(private val app: Context) {
                     execute(plan.steps, reportWaiting)
                 }
             }
-            is Plan.Stream -> streamModel(plan.prompt, reportWaiting)
+            is Plan.Stream -> streamModel(effectiveCommand, plan.prompt, reportWaiting)
         }
         val bytes = when (plan) {
             is Plan.Ready -> if (plan.viaModel) lastPayload else 0
@@ -368,21 +413,36 @@ class AgentRuntime(private val app: Context) {
                     "Scroll, back, home, and the phone features you turned on do not need a key.",
             )
         }
-        val screen = readAllowedScreen()
-        if (screen == UNCHANGED) {
-            lastPayload = 0
-            return Plan.Failed("Nothing relevant changed, so Tailspin did not call the model.")
-        }
-        lastPayload = PromptContext.bytes(command, screen, lastResultLine, settings.instructions)
+        val allowedApps = allowedAppLabels()
+        val allowedFeatures = allowedFeatureLabels()
+        val screen = readAllowedScreen(forceFull = true)
+        val currentApp = safeFrontLabel()
+        val prompt = PromptContext.prompt(
+            request = command,
+            region = screen,
+            lastResult = lastResultLine,
+            instructions = settings.instructions,
+            allowedApps = allowedApps,
+            currentApp = currentApp,
+            history = emptyList(),
+            allowedFeatures = allowedFeatures,
+        )
+        lastPayload = prompt.toByteArray(Charsets.UTF_8).size
         if (stop.get()) return Plan.Failed("Stopped.")
-        return Plan.Stream(PromptContext.prompt(command, screen, lastResultLine, settings.instructions))
+        return Plan.Stream(prompt)
     }
 
     /**
-     * Runs each complete command line while the model is still replying.
-     * The network read stays off the main thread. The steps run on this coroutine, which is the main thread.
+     * Multi-turn Observe -> Plan -> Act loop across any allowed third-party apps.
+     * Each turn streams complete command lines while the model replies, executes them through
+     * TaskExecutor (enforcing allowlist, confirmations, and Stop/touch-pause), then re-observes
+     * the new allowed screen until the model says done/ask or reaches the safety turn cap.
      */
-    private suspend fun streamModel(prompt: String, reportWaiting: (suspend (String) -> Unit)?): TaskResult {
+    private suspend fun streamModel(
+        goal: String,
+        initialPrompt: String,
+        reportWaiting: (suspend (String) -> Unit)?,
+    ): TaskResult {
         val provider = Provider.fromId(settings.providerId)
         val key = vault.read(provider).orEmpty()
         if (key.isBlank()) {
@@ -390,8 +450,12 @@ class AgentRuntime(private val app: Context) {
         }
         if (settings.dryRun) {
             val steps = ArrayList<Step>()
-            val failure = streamLines(provider, key, prompt) { line ->
-                CommandParser.one(line)?.let { steps.add(it) }
+            val failure = streamLines(provider, key, initialPrompt) { line ->
+                when (val dir = ModelReplies.directive(line)) {
+                    is ModelDirective.Wait -> steps.add(Step("wait", ms = dir.ms))
+                    null -> CommandParser.one(line)?.let { steps.add(it) }
+                    else -> Unit
+                }
                 null
             }
             if (failure != null && steps.isEmpty()) return TaskResult("error", failure, null, null)
@@ -404,32 +468,177 @@ class AgentRuntime(private val app: Context) {
         try {
             val executor = makeExecutor(reportWaiting)
             executor.prepare()?.let { return it }
-            var terminal: TaskResult? = null
-            var ran = 0
-            val failure = streamLines(provider, key, prompt) { line ->
-                val step = CommandParser.one(line) ?: return@streamLines null
-                android.util.Log.i("PhoneAgentStream", "line ${step.op}")
-                val outcome = executor.perform(step)
-                ran++
-                if (outcome != null) {
-                    terminal = outcome
-                    outcome
-                } else {
-                    null
+            val allowedApps = allowedAppLabels()
+            val allowedFeatures = allowedFeatureLabels()
+            val history = ArrayList<String>()
+            var totalRan = 0
+            var consecutiveErrors = 0
+            var consecutiveUnchanged = 0
+            var forceFullNext = false
+
+            for (turn in 1..MAX_AGENT_TURNS) {
+                if (stop.get() || pause.get() || killed) {
+                    return executor.withTiming(haltedResult())
                 }
+                val prompt = if (turn == 1) {
+                    initialPrompt
+                } else {
+                    var observed = readAllowedScreen(forceFull = forceFullNext)
+                    if (observed == UNCHANGED) {
+                        // Give a slow screen time to settle, then look again before counting no progress.
+                        delay(SETTLE_RECHECK_MS)
+                        if (stop.get() || pause.get() || killed) return executor.withTiming(haltedResult())
+                        observed = readAllowedScreen(forceFull = false)
+                    }
+                    val screenText = if (observed == UNCHANGED) {
+                        consecutiveUnchanged++
+                        if (consecutiveUnchanged >= MAX_UNCHANGED_TURNS) {
+                            return AgentLoop.unfinished(executor.finish(), AgentLoop.STUCK)
+                        }
+                        readAllowedScreen(forceFull = true)
+                    } else {
+                        consecutiveUnchanged = 0
+                        observed
+                    }
+                    PromptContext.prompt(
+                        request = goal,
+                        region = screenText,
+                        lastResult = lastResultLine,
+                        instructions = settings.instructions,
+                        allowedApps = allowedApps,
+                        currentApp = safeFrontLabel(),
+                        history = history,
+                        allowedFeatures = allowedFeatures,
+                    ).also { lastPayload = it.toByteArray(Charsets.UTF_8).size }
+                }
+
+                var hardTerminal: TaskResult? = null
+                var turnError: TaskResult? = null
+                var doneSummary: String? = null
+                var askQuestion: String? = null
+                var turnSteps = 0
+
+                gateway.reset()
+                val failure = streamLines(provider, key, prompt) { line ->
+                    when (val dir = ModelReplies.directive(line)) {
+                        is ModelDirective.Done -> {
+                            doneSummary = dir.summary
+                            return@streamLines TaskResult("ok", dir.summary, null, null)
+                        }
+                        is ModelDirective.Ask -> {
+                            askQuestion = dir.question
+                            return@streamLines TaskResult("paused", dir.question, null, null)
+                        }
+                        is ModelDirective.Wait -> {
+                            val outcome = executor.perform(Step("wait", ms = dir.ms))
+                            turnSteps++
+                            totalRan++
+                            if (outcome != null) {
+                                hardTerminal = outcome
+                                return@streamLines outcome
+                            }
+                            history.add("Waited")
+                            return@streamLines null
+                        }
+                        null -> Unit
+                    }
+                    val step = CommandParser.one(line) ?: return@streamLines null
+                    android.util.Log.i("PhoneAgentStream", "turn $turn line ${step.op}")
+                    val beforeNotes = executor.recentNotes().size
+                    val outcome = executor.perform(step)
+                    turnSteps++
+                    totalRan++
+                    if (outcome != null) {
+                        if (AgentLoop.isRecoverable(outcome)) {
+                            history.add("Error (${step.op}): ${outcome.message.lineSequence().firstOrNull().orEmpty()}")
+                            turnError = outcome
+                        } else {
+                            hardTerminal = outcome
+                        }
+                        outcome
+                    } else {
+                        val afterNotes = executor.recentNotes()
+                        val note = afterNotes.drop(beforeNotes).lastOrNull() ?: describeStep(step)
+                        history.add(note)
+                        null
+                    }
+                }
+
+                hardTerminal?.let { return executor.withTiming(it) }
+                askQuestion?.let { q ->
+                    val (originalGoal, answers) = AgentLoop.splitReply(goal)
+                    pendingGoal = originalGoal
+                    pendingReplies = answers ?: goalReplies
+                    awaitingAnswer = true
+                    return executor.withTiming(TaskResult("paused", q, null, null))
+                }
+                doneSummary?.let { summary ->
+                    val finished = executor.finish()
+                    val combined = if (summary.isBlank() || summary == "Done.") {
+                        finished.message
+                    } else {
+                        "$summary\n${finished.message}"
+                    }
+                    return finished.copy(message = combined)
+                }
+                if (failure == "Stopped." || stop.get() || pause.get() || killed) {
+                    return executor.withTiming(haltedResult())
+                }
+                if (turnError != null) {
+                    consecutiveErrors++
+                    forceFullNext = true
+                    if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                        return executor.withTiming(turnError!!)
+                    }
+                    delay(200)
+                    continue
+                }
+                if (turnSteps == 0) {
+                    if (totalRan == 0) {
+                        val message = failure ?: "The model did not return a command Tailspin can run."
+                        return TaskResult("error", message, null, null)
+                    }
+                    if (!failure.isNullOrBlank()) {
+                        return AgentLoop.unfinished(executor.finish(), AgentLoop.MODEL_FAILED + "\n" + failure, "error")
+                    }
+                    return AgentLoop.unfinished(executor.finish(), AgentLoop.NO_MORE_STEPS)
+                }
+                consecutiveErrors = 0
+                forceFullNext = false
+                if (!failure.isNullOrBlank()) {
+                    return AgentLoop.unfinished(executor.finish(), AgentLoop.MODEL_FAILED + "\n" + failure, "error")
+                }
+                delay(250)
             }
-            terminal?.let { return executor.withTiming(it) }
-            if (failure == "Stopped." || stop.get()) {
-                return executor.withTiming(TaskResult("stopped", "Stopped.", null, null))
-            }
-            if (ran == 0) {
-                val message = failure ?: "The model did not return a command Tailspin can run."
-                return TaskResult("error", message, null, null)
-            }
-            val done = executor.finish()
-            return if (failure.isNullOrBlank()) done else done.copy(message = done.message + "\n" + failure)
+            return AgentLoop.unfinished(executor.finish(), AgentLoop.TURN_LIMIT)
         } finally {
             if (wake.isHeld) wake.release()
+        }
+    }
+
+    private fun haltedResult(): TaskResult = when {
+        redirect.get() -> TaskResult("redirected", "Changing direction.", null, null)
+        pause.get() -> TaskResult("paused", "Paused because you touched the screen.", null, null)
+        else -> TaskResult("stopped", "Stopped.", null, null)
+    }
+
+    private fun allowedAppLabels(): List<String> = Apps.launchable(app.packageManager)
+        .filter { it.packageName in settings.allowed && it.packageName != AllowlistPolicy.OWN_PACKAGE }
+        .map { it.label }
+
+    private fun allowedFeatureLabels(): List<String> = PhoneFeatures.ALL
+        .filter { it.id in settings.phoneFeatures }
+        .map { it.label }
+
+    private fun safeFrontLabel(): String? {
+        val service = AgentAccessibilityService.instance ?: return null
+        val front = ScreenActions(service) { stop.get() || pause.get() }.front()
+        val pkg = front.packageName ?: return null
+        return when {
+            pkg == AllowlistPolicy.OWN_PACKAGE -> "Tailspin"
+            pkg in Apps.launchers(app.packageManager) -> "Home screen"
+            pkg in settings.allowed -> front.label
+            else -> "Not an allowed app"
         }
     }
 
@@ -494,7 +703,7 @@ class AgentRuntime(private val app: Context) {
         return steps.map { if (it.text == "@last") it.copy(text = target) else it }
     }
 
-    private suspend fun readAllowedScreen(): String? {
+    private suspend fun readAllowedScreen(forceFull: Boolean = false): String? {
         val service = AgentAccessibilityService.instance ?: return null
         val actions = ScreenActions(service) { stop.get() || pause.get() }
         val front = actions.front()
@@ -505,8 +714,8 @@ class AgentRuntime(private val app: Context) {
             Apps.launchers(app.packageManager),
         )
         if (gate !is AllowlistPolicy.Decision.Allow) return null
-        actions.observeRegion()
-        if (ScreenMemory.nothingRelevant) return UNCHANGED
+        actions.observeRegion(forceFull = forceFull)
+        if (!forceFull && ScreenMemory.nothingRelevant) return UNCHANGED
         val text = ScreenMemory.modelText
         return text.ifBlank { null }
     }
@@ -699,6 +908,10 @@ class AgentRuntime(private val app: Context) {
 
     companion object {
         private const val UNCHANGED = "\u0000unchanged"
+        private const val MAX_AGENT_TURNS = 10
+        private const val MAX_CONSECUTIVE_ERRORS = 2
+        private const val MAX_UNCHANGED_TURNS = 2
+        private const val SETTLE_RECHECK_MS = 1_000L
 
         fun from(context: Context): AgentRuntime = (context.applicationContext as PhoneAgentApp).runtime
     }
