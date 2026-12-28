@@ -10,7 +10,7 @@ Free Android apps by Antony Mathew. Each app has its own folder with details and
 | [Tailspin](tailspin/) | Phone control app, similar to Freefall but for the phone: reads the screen and taps and types for you, and asks before anything that sends, posts, deletes or pays. In development. | [Tailspin 1.5.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/tailspin-v1.5.0/Tailspin-1.5.0.apk) (Android 11+) |
 | [Zoomies](https://github.com/antonykollamkulam/android-apps/releases/tag/zoomies-v1.0) | Measures how fast a kid can run: starts by itself when they run, stops when they slow down, with animals to beat and personal bests. No internet access. | [Zoomies v1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/zoomies-v1.0/Zoomies-v1.0.apk) (Android 7.0+) |
 
-Also here: [Ask Trading](skills/), assistant skills for trading and NSE research, plus one for astrophotography processing. Download all 15 skills as one zip: [ask-trading-v1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.0/ask-trading-v1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.0)).
+Also here: [Ask Trading](skills/), assistant skills for trading and NSE research, plus one for astrophotography processing. Download all 16 skills as one zip: [ask-trading-v1.1.0.zip](https://github.com/antonykollamkulam/android-apps/releases/download/ask-trading-v1.1.0/ask-trading-v1.1.0.zip) ([release page](https://github.com/antonykollamkulam/android-apps/releases/tag/ask-trading-v1.1.0)).
 
 ## Little Grandmaster
 
