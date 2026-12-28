@@ -8,7 +8,7 @@ class DeltaText {
 
     fun accept(chunk: String): String {
         if (chunk.isEmpty()) return ""
-        if (chunk.startsWith(seen.toString())) {
+        if (seen.length >= 2 && chunk.length > seen.length && chunk.startsWith(seen.toString())) {
             val delta = chunk.substring(seen.length)
             seen.clear()
             seen.append(chunk)
@@ -63,12 +63,11 @@ class SseEvents {
 
 object StreamDeltas {
     fun accept(provider: Provider, eventData: String, carry: DeltaText): String {
-        val piece = when (provider) {
-            Provider.GEMINI -> ModelReplies.textFromGemini(eventData)
-            Provider.CLAUDE -> ModelReplies.deltaFromClaude(eventData)
-            else -> ModelReplies.deltaFromChat(eventData)
-        } ?: return ""
-        return carry.accept(piece)
+        return when (provider) {
+            Provider.GEMINI -> ModelReplies.deltaFromGemini(eventData)?.let { carry.accept(it) }.orEmpty()
+            Provider.CLAUDE -> ModelReplies.deltaFromClaude(eventData).orEmpty()
+            else -> ModelReplies.deltaFromChat(eventData).orEmpty()
+        }
     }
 }
 

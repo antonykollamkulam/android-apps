@@ -85,11 +85,17 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        stopAction = null
+        main.removeCallbacks(raiseStop)
+        guide?.clear()
+        stopOverlay?.hide()
         if (instance === this) instance = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        stopAction = null
+        main.removeCallbacks(raiseStop)
         guide?.clear()
         stopOverlay?.hide()
         if (instance === this) instance = null

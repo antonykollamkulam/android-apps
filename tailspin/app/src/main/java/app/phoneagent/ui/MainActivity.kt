@@ -51,7 +51,9 @@ class MainActivity : AppCompatActivity() {
         if (said.isNullOrBlank()) {
             resultView.text = "No speech was heard. Type the request instead."
         } else {
-            acceptSpeech(said, SystemClock.uptimeMillis())
+            val at = SystemClock.uptimeMillis()
+            val text = acceptSpeech(said, at)
+            if (text != null) runtime.submit(text, "Voice", at)
         }
     }
 

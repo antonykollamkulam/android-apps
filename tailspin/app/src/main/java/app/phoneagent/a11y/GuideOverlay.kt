@@ -69,14 +69,24 @@ class GuideOverlay(private val service: AccessibilityService) {
     fun eraseLast(): Boolean {
         if (Looper.myLooper() != main.looper) {
             var removed = false
-            main.post { removed = eraseLast() }
+            val latch = java.util.concurrent.CountDownLatch(1)
+            main.post {
+                try {
+                    removed = eraseLast()
+                } finally {
+                    latch.countDown()
+                }
+            }
+            runCatching { latch.await(2, java.util.concurrent.TimeUnit.SECONDS) }
             return removed
         }
         if (marks.isEmpty()) return false
         marks.removeAt(marks.lastIndex)
         canvasView?.invalidate()
         if (marks.isEmpty()) {
+            remove(canvasView)
             remove(banner)
+            canvasView = null
             banner = null
         }
         return true
@@ -103,8 +113,11 @@ class GuideOverlay(private val service: AccessibilityService) {
             WindowManager.LayoutParams.MATCH_PARENT,
         )
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        window.addView(view, params)
-        canvasView = view
+        try {
+            window.addView(view, params)
+            canvasView = view
+        } catch (_: Exception) {
+        }
     }
 
     private fun showBanner(text: String) {
@@ -136,8 +149,11 @@ class GuideOverlay(private val service: AccessibilityService) {
         )
         params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         params.y = dp(48)
-        window.addView(column, params)
-        banner = column
+        try {
+            window.addView(column, params)
+            banner = column
+        } catch (_: Exception) {
+        }
     }
 
     private fun overlay(width: Int, height: Int) = WindowManager.LayoutParams(

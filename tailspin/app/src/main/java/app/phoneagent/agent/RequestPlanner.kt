@@ -85,39 +85,47 @@ object ModelReplies {
         null
     }
 
-    /** One piece of a streaming chat completion. `[DONE]` and empty deltas are ignored. */
+    /** One piece of a streaming chat completion. `[DONE]` and empty deltas are ignored; whitespace/newlines are preserved. */
     fun deltaFromChat(json: String): String? {
         return try {
             if (json == "[DONE]") return null
             val choices = JSONObject(json).optJSONArray("choices") ?: return null
             val delta = choices.optJSONObject(0)?.optJSONObject("delta") ?: return null
-            delta.optString("content").ifBlank { null }
+            if (delta.isNull("content")) return null
+            delta.optString("content").ifEmpty { null }
         } catch (_: Exception) {
             null
         }
     }
 
-    /** One piece of a streaming Claude message. */
+    /** One piece of a streaming Claude message. Preserves whitespace and newline tokens. */
     fun deltaFromClaude(json: String): String? {
         return try {
             val root = JSONObject(json)
             if (root.optString("type") != "content_block_delta") return null
             val delta = root.optJSONObject("delta") ?: return null
             if (delta.optString("type") != "text_delta") return null
-            delta.optString("text").ifBlank { null }
+            if (delta.isNull("text")) return null
+            delta.optString("text").ifEmpty { null }
         } catch (_: Exception) {
             null
         }
     }
 
-    fun textFromClaude(json: String): String? {
-        val content = JSONObject(json).optJSONArray("content") ?: return null
-        val parts = ArrayList<String>()
-        for (i in 0 until content.length()) {
-            val block = content.optJSONObject(i) ?: continue
-            if (block.optString("type") == "text") parts.add(block.optString("text"))
+    fun textFromClaude(json: String): String? = try {
+        val content = JSONObject(json).optJSONArray("content")
+        if (content == null) {
+            null
+        } else {
+            val parts = ArrayList<String>()
+            for (i in 0 until content.length()) {
+                val block = content.optJSONObject(i) ?: continue
+                if (block.optString("type") == "text") parts.add(block.optString("text"))
+            }
+            parts.joinToString("\n").ifBlank { null }
         }
-        return parts.joinToString("\n").ifBlank { null }
+    } catch (_: Exception) {
+        null
     }
 
     fun textFromGemini(json: String): String? = try {
@@ -128,9 +136,31 @@ object ModelReplies {
             ?: JSONArray()
         val texts = ArrayList<String>()
         for (i in 0 until parts.length()) {
-            texts.add(parts.optJSONObject(i)?.optString("text").orEmpty())
+            val part = parts.optJSONObject(i) ?: continue
+            if (part.optBoolean("thought", false)) continue
+            val t = part.optString("text")
+            if (t.isNotEmpty()) texts.add(t)
         }
         texts.joinToString("\n").ifBlank { null }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** One piece of a streaming Gemini SSE event. Preserves whitespace/newlines and skips thought parts. */
+    fun deltaFromGemini(json: String): String? = try {
+        val candidates = JSONObject(json).optJSONArray("candidates") ?: return null
+        val parts = candidates.optJSONObject(0)
+            ?.optJSONObject("content")
+            ?.optJSONArray("parts")
+            ?: JSONArray()
+        val sb = StringBuilder()
+        for (i in 0 until parts.length()) {
+            val part = parts.optJSONObject(i) ?: continue
+            if (part.optBoolean("thought", false)) continue
+            val t = part.optString("text")
+            if (t.isNotEmpty()) sb.append(t)
+        }
+        sb.toString().ifEmpty { null }
     } catch (_: Exception) {
         null
     }

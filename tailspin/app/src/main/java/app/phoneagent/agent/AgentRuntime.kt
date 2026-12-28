@@ -112,13 +112,14 @@ class AgentRuntime(private val app: Context) {
         pause.set(false)
         stop.set(true)
         gateway.cancel()
-        ConfirmPrompt.decline()
-        app.startActivity(
-            Intent(app, ConfirmActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(ConfirmActivity.EXTRA_FINISH, true)
-            },
-        )
+        if (ConfirmPrompt.decline()) {
+            app.startActivity(
+                Intent(app, ConfirmActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra(ConfirmActivity.EXTRA_FINISH, true)
+                },
+            )
+        }
         app.stopService(Intent(app, RemoteForegroundService::class.java))
         AgentAccessibilityService.instance?.hideStop()
         TaskNotifier.hide(app)
@@ -156,7 +157,6 @@ class AgentRuntime(private val app: Context) {
             return
         }
         killed = false
-        gateway.reset()
         scope.launch {
             if (!mutex.tryLock()) {
                 pendingCommand = command
@@ -359,7 +359,16 @@ class AgentRuntime(private val app: Context) {
         }
         val provider = Provider.fromId(settings.providerId)
         val key = vault.read(provider)
-        val screen = if (key.isNullOrBlank()) null else readAllowedScreen()
+        if (key.isNullOrBlank()) {
+            lastPayload = 0
+            return Plan.NeedKey(
+                "That is not a simple command, and no ${provider.label} key is saved. " +
+                    "Open Model, pick Gemini, Grok, OpenAI, or Claude, and save your own key. " +
+                    "Tailspin does not sign you up for a paid plan. " +
+                    "Scroll, back, home, and the phone features you turned on do not need a key.",
+            )
+        }
+        val screen = readAllowedScreen()
         if (screen == UNCHANGED) {
             lastPayload = 0
             return Plan.Failed("Nothing relevant changed, so Tailspin did not call the model.")
@@ -553,9 +562,28 @@ class AgentRuntime(private val app: Context) {
 
     private suspend fun deliverRemote(taskId: String, result: TaskResult) {
         if (result.status == "redirected") return
-        report(MailboxClient(settings), taskId, result)
-        publish(format("Remote $taskId", result))
-        speak(Talk.reply(result.message))
+        val finalResult = if (result.captureLater && result.screenshot == null && !stop.get() && !pause.get()) {
+            val service = AgentAccessibilityService.instance
+            val shot = if (service != null) {
+                val actions = ScreenActions(service) { stop.get() || pause.get() }
+                val front = actions.front()
+                val gate = AllowlistPolicy.readDecision(
+                    front.packageName,
+                    front.label,
+                    settings.allowed,
+                    Apps.launchers(app.packageManager),
+                )
+                if (gate is AllowlistPolicy.Decision.Allow) actions.screenshotJpeg() else null
+            } else {
+                null
+            }
+            if (shot != null) result.copy(screenshot = shot) else result
+        } else {
+            result
+        }
+        report(MailboxClient(settings), taskId, finalResult)
+        publish(format("Remote $taskId", finalResult))
+        speak(Talk.reply(finalResult.message))
     }
 
     private fun makeExecutor(reportWaiting: (suspend (String) -> Unit)?): TaskExecutor = TaskExecutor(

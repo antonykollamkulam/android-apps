@@ -12,8 +12,12 @@ object ConfirmPrompt {
     @Volatile
     private var pending: CompletableDeferred<Boolean>? = null
 
-    fun decline() {
-        pending?.complete(false)
+    fun decline(): Boolean {
+        return synchronized(gate) {
+            val active = pending
+            pending = null
+            active?.complete(false) == true
+        }
     }
 
     fun answer(value: Boolean) {

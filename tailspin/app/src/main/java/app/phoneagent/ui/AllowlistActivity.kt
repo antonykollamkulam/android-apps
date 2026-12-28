@@ -78,11 +78,11 @@ class AllowlistActivity : AppCompatActivity() {
         private val onToggle: (AppEntry, Boolean) -> Unit,
     ) : RecyclerView.Adapter<AppAdapter.Holder>() {
         private var rows: List<AppEntry> = emptyList()
-        private var allowed: Set<String> = emptySet()
+        private var allowed: MutableSet<String> = HashSet()
 
         fun submit(rows: List<AppEntry>, allowed: Set<String>) {
             this.rows = rows
-            this.allowed = allowed
+            this.allowed = allowed.toMutableSet()
             notifyDataSetChanged()
         }
 
@@ -101,6 +101,7 @@ class AllowlistActivity : AppCompatActivity() {
             holder.toggle.isChecked = entry.packageName in allowed
             holder.toggle.contentDescription = "Allow ${entry.label}"
             holder.toggle.setOnCheckedChangeListener { _: CompoundButton, on: Boolean ->
+                if (on) allowed.add(entry.packageName) else allowed.remove(entry.packageName)
                 onToggle(entry, on)
             }
         }

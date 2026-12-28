@@ -53,7 +53,6 @@ class ScreenActions(
 
     private val reader = AccessibilityTreeReader(service)
     private val main = Handler(Looper.getMainLooper())
-    private val shotExecutor = Executors.newSingleThreadExecutor()
     private var cachedGeneration = Long.MIN_VALUE
     private var cachedSnapshot: app.phoneagent.perception.ScreenSnapshot? = null
     private var findGeneration = Long.MIN_VALUE
@@ -693,6 +692,10 @@ class ScreenActions(
     companion object {
         private const val REGION = "PhoneAgentRegion"
         private const val SHRINK = "PhoneAgentShrink"
+
+        private val shotExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "tailspin-shot").apply { isDaemon = true }
+        }
 
         @Volatile
         var preferShrink: Boolean = false

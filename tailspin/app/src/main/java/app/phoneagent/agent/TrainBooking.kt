@@ -101,8 +101,9 @@ object TrainBooking {
         packages: Set<String>,
         labelMatch: (String) -> Boolean,
     ): Pick {
-        val app = apps.firstOrNull { it.packageName in packages || labelMatch(it.label) } ?: return Pick.NotInstalled
-        if (app.packageName !in allowed) return Pick.NotAllowed(app.label)
-        return Pick.Open(app)
+        val matches = apps.filter { it.packageName in packages || labelMatch(it.label) }
+        if (matches.isEmpty()) return Pick.NotInstalled
+        val openable = matches.firstOrNull { it.packageName in allowed }
+        return if (openable != null) Pick.Open(openable) else Pick.NotAllowed(matches.first().label)
     }
 }

@@ -49,6 +49,8 @@ class RemoteForegroundService : Service() {
 
     override fun onDestroy() {
         running.set(false)
+        runCatching { AgentRuntime.from(this).onStatus = {} }
+        runCatching { getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
         job?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -96,8 +98,9 @@ class RemoteForegroundService : Service() {
     }
 
     private fun update(text: String) {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, notification(text))
+        if (!running.get()) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.notify(NOTIFICATION_ID, notification(text)) }
     }
 
     private fun notification(text: String): Notification {

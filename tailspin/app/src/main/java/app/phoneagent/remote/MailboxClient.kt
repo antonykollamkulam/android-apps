@@ -70,7 +70,7 @@ class MailboxClient(private val settings: SettingsStore) {
         connection.requestMethod = method
         connection.connectTimeout = 15_000
         connection.readTimeout = 20_000
-        connection.setRequestProperty("User-Agent", "Tailspin/1.5.0")
+        connection.setRequestProperty("User-Agent", "Tailspin/1.5.1")
         val token = settings.token
         if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
         return connection
