@@ -593,4 +593,51 @@ class PolicyTest {
         assertTrue(picked is TrainBooking.Pick.Open)
         assertEquals("com.android.chrome", (picked as TrainBooking.Pick.Open).app.packageName)
     }
+
+    @Test
+    fun multiTurnPromptIncludesAllowedAppsFeaturesFrontAndHistory() {
+        val prompt = PromptContext.prompt(
+            request = "order masala dosa",
+            region = "1 button \"Search\" 20,40 tap",
+            lastResult = null,
+            instructions = "confirm before paying",
+            allowedApps = listOf("Swiggy", "Chrome", "WhatsApp"),
+            currentApp = "Swiggy",
+            history = listOf("Opened Swiggy.", "Tapped \"Food\"."),
+            allowedFeatures = listOf("Volume", "Back"),
+        )
+        assertTrue(prompt.contains("Allowed apps: Swiggy, Chrome, WhatsApp"))
+        assertTrue(prompt.contains("Allowed features: Volume, Back"))
+        assertTrue(prompt.contains("Front: Swiggy"))
+        assertTrue(prompt.contains("1. Opened Swiggy."))
+        assertTrue(prompt.contains("2. Tapped \"Food\"."))
+        assertTrue(prompt.contains("done <summary>"))
+        assertTrue(prompt.contains("ask <question for user>"))
+    }
+
+    @Test
+    fun modelDirectivesParseDoneAskAndWait() {
+        val done = ModelReplies.directive("done Added masala dosa to cart.")
+        assertTrue(done is app.phoneagent.agent.ModelDirective.Done)
+        assertEquals("Added masala dosa to cart.", (done as app.phoneagent.agent.ModelDirective.Done).summary)
+
+        val bareDone = ModelReplies.directive("done")
+        assertTrue(bareDone is app.phoneagent.agent.ModelDirective.Done)
+        assertEquals("Done.", (bareDone as app.phoneagent.agent.ModelDirective.Done).summary)
+
+        val ask = ModelReplies.directive("ask Which restaurant should I pick?")
+        assertTrue(ask is app.phoneagent.agent.ModelDirective.Ask)
+        assertEquals("Which restaurant should I pick?", (ask as app.phoneagent.agent.ModelDirective.Ask).question)
+
+        val waitSec = ModelReplies.directive("wait 2")
+        assertTrue(waitSec is app.phoneagent.agent.ModelDirective.Wait)
+        assertEquals(2000L, (waitSec as app.phoneagent.agent.ModelDirective.Wait).ms)
+
+        val waitMs = ModelReplies.directive("wait 1500")
+        assertTrue(waitMs is app.phoneagent.agent.ModelDirective.Wait)
+        assertEquals(1500L, (waitMs as app.phoneagent.agent.ModelDirective.Wait).ms)
+
+        assertNull(ModelReplies.directive("open Swiggy"))
+        assertNull(ModelReplies.directive("tap Search"))
+    }
 }

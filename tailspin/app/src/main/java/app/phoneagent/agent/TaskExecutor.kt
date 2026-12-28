@@ -75,6 +75,8 @@ class TaskExecutor(
 
     fun withTiming(result: TaskResult): TaskResult = timed(result)
 
+    fun recentNotes(): List<String> = sessionNotes.toList()
+
     private suspend fun runStep(step: Step, actions: ScreenActions, notes: MutableList<String>): TaskResult? {
         return when (step.op) {
             "open" -> open(step, actions, notes)

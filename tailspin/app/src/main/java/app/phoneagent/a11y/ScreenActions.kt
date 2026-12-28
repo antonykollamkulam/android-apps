@@ -144,7 +144,7 @@ class ScreenActions(
      * Diffs the current allowed screen against the previous one and keeps a short description.
      * Password text is replaced with a fixed label before the diff, so it is never stored.
      */
-    suspend fun observeRegion(): String = withContext(Dispatchers.Main) {
+    suspend fun observeRegion(forceFull: Boolean = false): String = withContext(Dispatchers.Main) {
         val snap = readSnapshot()
         val compressed = TreeCompressor.compress(snap)
         val treeChars = compressed.text.length
@@ -173,7 +173,8 @@ class ScreenActions(
         }
         val pkg = snap.packageName ?: ""
         val start = SystemClock.uptimeMillis()
-        val diff = ChangedRegion.diff(ScreenMemory.previous(pkg), nodes, snap.displayWidth, snap.displayHeight)
+        val previousNodes = if (forceFull) null else ScreenMemory.previous(pkg)
+        val diff = ChangedRegion.diff(previousNodes, nodes, snap.displayWidth, snap.displayHeight)
         val diffMs = SystemClock.uptimeMillis() - start
         val shown = if (diff.nothingRelevant) {
             emptyList()

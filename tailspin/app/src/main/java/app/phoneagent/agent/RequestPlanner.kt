@@ -164,4 +164,38 @@ object ModelReplies {
     } catch (_: Exception) {
         null
     }
+
+    private val doneRe = Regex("""^done(?:\s*[:\-]?\s*(.*))?$""", RegexOption.IGNORE_CASE)
+    private val askRe = Regex("""^ask(?:\s*[:\-]?\s*(.+))$""", RegexOption.IGNORE_CASE)
+    private val waitRe = Regex("""^wait(?:\s+(\d+))?$""", RegexOption.IGNORE_CASE)
+
+    /** Parses a streamed model control line that isn't a local phone grammar command. */
+    fun directive(line: String): ModelDirective? {
+        val text = line.trim()
+        if (text.isEmpty()) return null
+        doneRe.matchEntire(text)?.let {
+            val summary = it.groupValues[1].trim().ifBlank { "Done." }
+            return ModelDirective.Done(summary)
+        }
+        askRe.matchEntire(text)?.let {
+            val question = it.groupValues[1].trim()
+            if (question.isNotEmpty()) return ModelDirective.Ask(question)
+        }
+        waitRe.matchEntire(text)?.let {
+            val raw = it.groupValues[1].toLongOrNull()
+            val ms = when {
+                raw == null -> 1_000L
+                raw <= 10L -> raw * 1_000L
+                else -> raw
+            }.coerceIn(200L, 5_000L)
+            return ModelDirective.Wait(ms)
+        }
+        return null
+    }
+}
+
+sealed class ModelDirective {
+    data class Done(val summary: String) : ModelDirective()
+    data class Ask(val question: String) : ModelDirective()
+    data class Wait(val ms: Long) : ModelDirective()
 }

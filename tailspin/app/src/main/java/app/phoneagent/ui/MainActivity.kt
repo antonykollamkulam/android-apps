@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
             return null
         }
         val text = SpeechAddress.spoken(heard)
-            ?: if (runtime.awaitingPlace()) SpeechAddress.placeName(heard) else null
+            ?: if (runtime.awaitingReply()) SpeechAddress.placeName(heard) else null
         if (text == null) {
             if (!earlyOnly) {
                 requestView.setText(heard)
