@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Dwarf3Scheduler" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF040B16</item>
+        <item name="android:navigationBarColor">#FF040B16</item>
+        <item name="android:windowBackground">#FF040B16</item>
+    </style>
+</resources>

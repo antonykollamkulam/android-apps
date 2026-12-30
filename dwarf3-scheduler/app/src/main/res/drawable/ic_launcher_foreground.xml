@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orbit ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#64FFDA"
+        android:strokeWidth="2.5"
+        android:pathData="M54,54m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0" />
+    <!-- Telescope / lens body -->
+    <path
+        android:fillColor="#64FFDA"
+        android:pathData="M42,46h24v16h-24z" />
+    <path
+        android:fillColor="#040B16"
+        android:pathData="M54,54m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+    <!-- Four-point star top right -->
+    <path
+        android:fillColor="#B388FF"
+        android:pathData="M72,30 L74,35 L79,37 L74,39 L72,44 L70,39 L65,37 L70,35 Z" />
+    <!-- Small star bottom left -->
+    <path
+        android:fillColor="#E6F1FF"
+        android:pathData="M34,68m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+</vector>
