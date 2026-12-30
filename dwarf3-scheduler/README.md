@@ -22,17 +22,17 @@ It is a native Android app (Kotlin + Jetpack Compose), version 1.0.2, for Androi
 
 - Android 8.0 (API 26) or newer.
 - A DWARF 3 on the same Wi-Fi network as the phone (or Simulator Mode for offline practice).
-- About 12 MB download.
+- About 17 MB download.
 
 ## Download
 
-**[Download Dwarf3-Scheduler-v1.0.1.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0.1/Dwarf3-Scheduler-v1.0.1.apk)** (version 1.0.1, versionCode 2, 11,775,072 bytes)
+**[Download Dwarf3-Scheduler-v1.0.2.apk](https://github.com/antonykollamkulam/android-apps/raw/main/dwarf3-scheduler/releases/Dwarf3-Scheduler-v1.0.2.apk)** (version 1.0.2, versionCode 3, 17,027,490 bytes)
 
-Release page: [Dwarf 3 Scheduler v1.0.1](https://github.com/antonykollamkulam/android-apps/releases/tag/dwarf3-scheduler-v1.0.1)
+Previous release: [Dwarf 3 Scheduler v1.0.1](https://github.com/antonykollamkulam/android-apps/releases/tag/dwarf3-scheduler-v1.0.1)
 
-SHA-256: `4f39b12bbbc13a9eae4b36c17d6e4953e685c8cba136b3f61bd3954b15304990`
+SHA-256: `5bb4f79b6f00fa7b13bbe09a74afc0c719ebb0c5bf662fa2899fae522b1fe880`
 
-## What's new in v1.0.2 (in source on `main`)
+## What's new in v1.0.2
 
 - Preserves parsed mosaic framing (`mosaic 140%x120%`, `1.3x1.5`) instead of dropping it.
 - Distinguishes bare minute durations (`90 min`) from shutters (`<= 2 min`).
@@ -41,6 +41,7 @@ SHA-256: `4f39b12bbbc13a9eae4b36c17d6e4953e685c8cba136b3f61bd3954b15304990`
 - Handles cropped headers (missing `Time`) even when `Frames` comes before `Gain`.
 - Rejects invalid `0:xx am/pm` times cleanly and reliably flags fuzzy-matched typos for review.
 - Fixes overflowing multi-alias target titles (e.g., `Great Nebula in Orion (M 42)` and `Beehive Cluster (M 44)`).
+- *Note:* If upgrading from a `v1.0.1` APK signed with a different release keystore, uninstall `v1.0.1` first.
 
 ## Install on Android
 
