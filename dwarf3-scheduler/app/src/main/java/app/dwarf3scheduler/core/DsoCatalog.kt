@@ -231,7 +231,7 @@ object DsoCatalogParser {
 
     fun buildFriendlyName(designation: String, displayName: String, alternateNames: String): String {
         if (" - " in displayName) {
-            val common = displayName.substringAfter(" - ").trim()
+            val common = displayName.substringAfter(" - ").split(",").firstOrNull()?.trim().orEmpty()
             if (common.isNotEmpty() && !common.equals(designation, ignoreCase = true)) {
                 return "$common ($designation)"
             }
@@ -376,7 +376,7 @@ class DsoCatalog(val entries: List<DsoEntry>) {
                 }
             }
         }
-        if (bestFuzzyHit != null) return bestFuzzyHit to bestFuzzyScore
+        if (bestFuzzyHit != null) return bestFuzzyHit to min(0.89, bestFuzzyScore)
 
         return null to 0.0
     }

@@ -265,4 +265,62 @@ class RobustParserTest {
         assertTrue("warnings " + t.warnings, t.pushBlocked)
         assertTrue(t.warnings.any { it.startsWith("End time") && it.contains("is missing its hour") })
     }
+
+    @Test fun c36_mosaicPreserved() {
+        val t1 = parse("7:35–8:55 pm Andromeda (M31) Astro 15 s 60 280 mosaic 140%x120%").tasks[0]
+        assertTrue(t1.mosaic)
+        assertEquals(140, t1.horizontalScale)
+        assertEquals(120, t1.verticalScale)
+
+        val t2 = parse("9:00–11:00 pm Rosette Duo-Band 60s 60 110 mosaic 1.3x1.5").tasks[0]
+        assertTrue(t2.mosaic)
+        assertEquals(130, t2.horizontalScale)
+        assertEquals(150, t2.verticalScale)
+    }
+
+    @Test fun c37_bareMinutesDurationNotShutter() {
+        val t = parse("9:00 pm Orion 90 min Astro 15s 60").tasks[0]
+        check(t, "M 42", "21:00", "22:30", "Astro Filter", 156, "60")
+        assertEquals(90, t.durationMin)
+    }
+
+    @Test fun c38_longCatalogAndPart2NotStolenAsGain() {
+        val t1 = parse("9:00–10:30 pm Caldwell 49 Duo-Band 15s 80 300").tasks[0]
+        check(t1, "NGC 2237", "21:00", "22:30", "Duo-Band Filter", 156, "80", 300)
+
+        val t2 = parse("1:10–3:25 am Christmas Tree Part 2 Duo-Band 15s 80 475").tasks[0]
+        check(t2, "NGC 2264", "01:10", "03:25", "Duo-Band Filter", 156, "80", 475)
+    }
+
+    @Test fun c39_wrappedParenAndMosaicContinuation() {
+        val res = parse(
+            "7:35–8:55 pm Andromeda\n" +
+            "(M31) Astro 15 s 60 280\n" +
+            "9:00–11:00 pm Rosette Duo-Band\n" +
+            "60 s 60 110 mosaic 130x130"
+        )
+        assertEquals(2, res.tasks.size)
+        check(res.tasks[0], "M 31", "19:35", "20:55", "Astro Filter", 156, "60", 280)
+        assertTrue(res.tasks[1].mosaic)
+        assertEquals(130, res.tasks[1].horizontalScale)
+    }
+
+    @Test fun c40_croppedHeaderFramesBeforeGain() {
+        val res = parse("Target${T}Filter${T}Shutter${T}Frames${T}Gain\n8:35–9:10 pm${T}Orion${T}Astro${T}15 s${T}120${T}60")
+        check(res.tasks[0], "M 42", "20:35", "21:10", "Astro Filter", 156, "60", 120)
+    }
+
+    @Test fun c41_zeroAmPmBlocked() {
+        val t = parse("0:30 pm–2:00 pm Orion Astro 15s 60 120").tasks[0]
+        assertTrue(t.pushBlocked)
+        assertTrue(t.warnings.any { it.contains("cannot be combined with pm") })
+    }
+
+    @Test fun c42_cleanSingleFriendlyNames() {
+        val m42 = catalog.getByDesignation("M 42")!!
+        val m44 = catalog.getByDesignation("M 44")!!
+        assertFalse("M42 name should not have comma-joined aliases: " + m42.friendlyName, m42.friendlyName.contains(","))
+        assertFalse("M44 name should not have comma-joined aliases: " + m44.friendlyName, m44.friendlyName.contains(","))
+    }
 }
+

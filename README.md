@@ -7,7 +7,7 @@ Free Android apps by Antony Mathew. Each app has its own folder with details and
 | [Little Grandmaster](little-grandmaster/) | Offline chess learning app for children: lessons, puzzles, games against the computer, and a Grown-ups area. | [Little Grandmaster v3.3.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/little-grandmaster-v3.3.0/Little-Grandmaster-v3.3.0-release.apk) (Android 7.0+) |
 | [Sightline](sightline/) | Point your phone at the landscape and see where a place, peak or saved pin is, with distance, bearing and elevation. | [Sightline v2.1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/sightline-v2.1.0/Sightline-v2.1.0.apk) (Android 12+) |
 | [Dwarf EQ Guide](dwarf-eq-guide/) | Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode. Early preview (prototype): Bluetooth connection and plate solving are simulated. | [Dwarf EQ Guide v1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf-eq-guide-v1.0/Dwarf-EQ-Guide-v1.0.apk) (Android 7.0+) |
-| [Dwarf 3 Scheduler](dwarf3-scheduler/) | A phone app that plans and pushes shooting schedules straight to a DWARF 3 smart telescope over Wi-Fi; paste a table or type a request; dusk/dawn warnings; Cancel/Stop. | [Dwarf 3 Scheduler v1.0.1 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0.1/Dwarf3-Scheduler-v1.0.1.apk) (Android 8.0+) |
+| [Dwarf 3 Scheduler](dwarf3-scheduler/) | A phone app that plans and pushes shooting schedules straight to a DWARF 3 smart telescope over Wi-Fi; paste a table or type a request; dusk/dawn warnings; Cancel/Stop. | [Dwarf 3 Scheduler v1.0.2 APK](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0.2/Dwarf3-Scheduler-v1.0.2.apk) (Android 8.0+) |
 | [Tailspin](tailspin/) | Phone control app, similar to Freefall but for the phone: reads the screen and taps and types for you, and asks before anything that sends, posts, deletes or pays. In development. | [Tailspin 1.5.2 APK](https://github.com/antonykollamkulam/android-apps/releases/download/tailspin-v1.5.2/Tailspin-1.5.2.apk) (Android 11+) |
 | [Zoomies](https://github.com/antonykollamkulam/android-apps/releases/tag/zoomies-v1.0) | Measures how fast a kid can run: starts by itself when they run, stops when they slow down, with animals to beat and personal bests. No internet access. | [Zoomies v1.0 APK](https://github.com/antonykollamkulam/android-apps/releases/download/zoomies-v1.0/Zoomies-v1.0.apk) (Android 7.0+) |
 
@@ -42,9 +42,9 @@ Guided setup screens for putting a Dwarf 3 smart telescope into EQ mode, with vi
 
 A phone app that plans and pushes shooting schedules straight to a DWARF 3 smart telescope over Wi-Fi. Paste a table or type a request; the app warns about dusk and dawn, and can Cancel/Stop a schedule on the telescope. Do EQ alignment in the DwarfLab app first.
 
-**[Download Dwarf3-Scheduler-v1.0.1.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0.1/Dwarf3-Scheduler-v1.0.1.apk)** (version 1.0.1, Android 8.0+)
+**[Download Dwarf3-Scheduler-v1.0.2.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0.2/Dwarf3-Scheduler-v1.0.2.apk)** (version 1.0.2, Android 8.0+)
 
-**v1.0.1:** Parses tables with or without headers, columns in any order, tabs/pipes/CSV/lists/sentences, many time/shutter/gain formats, nicknames and typos. Blocks rows with an unclear time instead of guessing. Installs over v1.0.
+**v1.0.2:** Preserves mosaic framing in parsed schedules, distinguishes bare minute durations (e.g. `90 min`) from shutters, protects `Caldwell`/`Messier`/`Barnard`/`Part 2` numbers from Gain, handles wrapped `(M31)`/`mosaic` lines and cropped `Frames`-before-`Gain` headers, rejects `0:xx am/pm`, and cleans up multi-alias target titles like Orion (M 42) and Beehive (M 44).
 
 ## Zoomies
 

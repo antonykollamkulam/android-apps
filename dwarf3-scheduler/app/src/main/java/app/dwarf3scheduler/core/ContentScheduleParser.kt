@@ -8,9 +8,11 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Content-based schedule parser (v1.0.1).
+ * Content-based schedule parser (v1.0.2).
  *
  * Every value in a row is recognised by what it looks like, never by its column
  * position, so header-less, misaligned-header, reordered-column and free-text
@@ -37,6 +39,11 @@ object ContentScheduleParser {
         var shutter: String? = null
         var gain: String? = null
         var frames: String? = null
+        var gainFromBare = false
+        var framesFromBare = false
+        var mosaic = false
+        var hScale = 100
+        var vScale = 100
         val errors = mutableListOf<String>()
         var blocked = false
     }
@@ -58,7 +65,7 @@ object ContentScheduleParser {
     private val DURATION_RE = Regex("""\bfor\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b""", RegexOption.IGNORE_CASE)
     private val DURATION2_RE = Regex("""(?<![\w.])(\d+(?:\.\d+)?)\s*(hours?|hrs?)\b""", RegexOption.IGNORE_CASE)
     private val SHUTTER_RE = Regex("""(?<![\w./:])(\d+\s*/\s*\d+|\d+(?:\.\d+)?)\s*(?:seconds|second|secs|sec|s|"|″|”)(?![a-z])""", RegexOption.IGNORE_CASE)
-    private val SHUTTER_MIN_RE = Regex("""(?<![\w./:])(\d+(?:\.\d+)?)\s*(?:minutes|minute|mins|min)\b""", RegexOption.IGNORE_CASE)
+    private val MIN_TOKEN_RE = Regex("""(?<![\w./:])(\d+(?:\.\d+)?)\s*(?:minutes|minute|mins|min)\b""", RegexOption.IGNORE_CASE)
     private val GAIN_RE = Regex("""\b(?:gain|iso)\s*[:=]?\s*(\d+)\b|\bg\s?(\d{1,3})\b""", RegexOption.IGNORE_CASE)
     private val FRAMES_RE = Regex("""\b(\d+)\s*(?:frames?|shots?|subs?|exposures?|imgs?|images?|qty|count)\b|(?<![\w.])[x×]\s?(\d+)\b|\b(\d+)\s*[x×](?![\w\d])""", RegexOption.IGNORE_CASE)
     private val FILTER_HO_RE = Regex("""\bHO\b""")
@@ -73,8 +80,13 @@ object ContentScheduleParser {
         "shutter", "exposure", "exp", "sub", "subs", "gain", "iso", "frames", "frame", "count", "qty", "shots", "mosaic", "ra", "dec", "duration"
     )
     private val INT_RE = Regex("""(?<![\w./:])\d+(?![\w/:])""")
+    private val DESIG_BEFORE_RE = Regex(
+        """\b(M|Messier|NGC|IC|C|Caldwell|SH2?|Sharpless|B|Barnard|Cr|Collinder|Mel|Melotte|Tr|Trumpler|Stock|LDN|LBN|UGC|PGC|ARP|Abell|Part|Session|Round)\s*-?$""",
+        RegexOption.IGNORE_CASE
+    )
     private val LABEL_LEFTOVER_RE = Regex("""\b(filter|shutter|exposure|exp|gain|iso|frames?|subs?|count|qty|time|target|start|end|from|at)\b\s*[:=]?""", RegexOption.IGNORE_CASE)
-    private val AGAIN_WORDS = Regex("""\b(again|same|repeat|cont\.?|part\s*\d+)\b""", RegexOption.IGNORE_CASE)
+    private val AGAIN_WORDS = Regex("""\b(again|same|repeat|cont\.?|part\s*\d+|session\s*\d+|round\s*\d+)\b""", RegexOption.IGNORE_CASE)
+    private val PAREN_CONT_RE = Regex("""^\s*\((?:M|NGC|IC|C|SH2?)\s*[-]?\s*\d+[A-Z]?\)""", RegexOption.IGNORE_CASE)
 
     private val HHMM = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
     private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
@@ -109,7 +121,7 @@ object ContentScheduleParser {
             val bad = when {
                 h > 23 -> "hour " + parts[0] + " is not a valid hour"
                 m > 59 -> "minute " + parts[1] + " is not valid"
-                mer != null && h > 12 -> "hour $h cannot be combined with $mer"
+                mer != null && (h > 12 || h == 0) -> "hour $h cannot be combined with $mer"
                 else -> null
             }
             return Clock(t, h, m, mer, bad)
@@ -121,7 +133,7 @@ object ContentScheduleParser {
             return Clock(t, h, m, null, bad)
         }
         val h = core.toIntOrNull() ?: return Clock(t, null, 0, mer, "'$t' is not a valid time")
-        val bad = if (h > 23 || (mer != null && h > 12)) "hour $h is not a valid hour" else null
+        val bad = if (h > 23 || (mer != null && (h > 12 || h == 0))) "hour $h is not a valid hour" else null
         return Clock(t, h, 0, mer, bad)
     }
 
@@ -143,11 +155,13 @@ object ContentScheduleParser {
     private val UNIT_WORDS = setOf(
         "s", "sec", "secs", "second", "seconds", "min", "mins", "h", "hr", "hrs", "hour", "hours",
         "frames", "frame", "subs", "sub", "shots", "gain", "iso", "filter", "to", "from", "till", "until", "for", "pm", "am",
-        "duo", "band", "duo-band", "duoband", "dual", "astro", "vis", "x", "and", "then", "narrowband"
+        "duo", "band", "duo-band", "duoband", "dual", "dual-band", "astro", "vis", "visible", "clear",
+        "uv", "ir", "cut", "ho", "ha", "oiii", "x", "and", "then", "narrowband", "mosaic"
     )
 
     private fun isContinuation(line: String): Boolean {
         if (hasTime(line) || isHeader(line)) return false
+        if (PAREN_CONT_RE.containsMatchIn(line)) return true
         val words = line.lowercase().split(Regex("""[^\p{L}\-]+""")).filter { it.isNotEmpty() }
         return words.all { it in UNIT_WORDS }
     }
@@ -193,7 +207,7 @@ object ContentScheduleParser {
     private fun cut(s: String, r: IntRange): String =
         s.substring(0, r.first) + " ".repeat(r.last - r.first + 1) + s.substring(r.last + 1)
 
-    /** Column roles from a header, used only when a row has exactly as many cells as the header. */
+    /** Column roles from a header, used only to disambiguate bare Gain vs Frames. */
     private fun headerHints(text: String): List<String>? {
         for (rawLine in normalizeText(text).lines()) {
             val line = rawLine.trim().replace('|', '\t')
@@ -226,6 +240,12 @@ object ContentScheduleParser {
         val gi = hints.indexOf("gain")
         val fi = hints.indexOf("frames")
         if (gi < 0 || fi < 0 || gi < fi) return
+        if (row.gainFromBare && row.framesFromBare && row.gain != null && row.frames != null) {
+            val tmp = row.gain
+            row.gain = row.frames
+            row.frames = tmp
+            return
+        }
         val line = rowText.replace('|', '\t')
         val cells = when {
             '\t' in line -> line.split('\t')
@@ -247,7 +267,19 @@ object ContentScheduleParser {
         var s = rowText.replace('\t', ' ').replace('|', ' ')
         s = s.replace(',', ' ')
 
-        MOSAIC_RE.find(s)?.let { m -> s = cut(s, m.range) }
+        MOSAIC_RE.find(s)?.let { m ->
+            row.mosaic = true
+            val g1 = m.groupValues[1].toDoubleOrNull()
+            val g2 = m.groupValues[2].toDoubleOrNull()
+            if (g1 != null && g2 != null) {
+                row.hScale = max(100, min(180, (if (g1 <= 3.0) g1 * 100.0 else g1).roundToInt()))
+                row.vScale = max(100, min(180, (if (g2 <= 3.0) g2 * 100.0 else g2).roundToInt()))
+            } else {
+                row.hScale = 130
+                row.vScale = 130
+            }
+            s = cut(s, m.range)
+        }
 
         val cr = compactRangeRe.find(s)
         val rm = rangeRe.find(s)
@@ -295,10 +327,15 @@ object ContentScheduleParser {
             row.shutter = m.groupValues[1].replace(" ", "")
             s = cut(s, m.range)
         }
-        if (row.shutter == null) {
-            SHUTTER_MIN_RE.find(s)?.let { m ->
-                val v = m.groupValues[1].toDouble() * 60
+        // Minutes token: <= 2 min is a shutter (60s/90s/120s max on DWARF 3); >= 3 min is a session duration
+        for (m in MIN_TOKEN_RE.findAll(s).toList()) {
+            val valMin = m.groupValues[1].toDouble()
+            if (valMin <= 2.0 && row.shutter == null) {
+                val v = valMin * 60
                 row.shutter = if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+                s = cut(s, m.range)
+            } else if (valMin >= 3.0 && row.durationMin == null) {
+                row.durationMin = valMin.roundToInt()
                 s = cut(s, m.range)
             }
         }
@@ -313,7 +350,7 @@ object ContentScheduleParser {
 
         val ints = INT_RE.findAll(s).filter { m ->
             val before = s.substring(0, m.range.first).trimEnd()
-            !Regex("""\b(M|NGC|IC|C|SH2?|B|Cr|Mel|Tr|Stock)\s*-?$""", RegexOption.IGNORE_CASE).containsMatchIn(before)
+            !DESIG_BEFORE_RE.containsMatchIn(before)
         }.toList()
         val nums = ints.map { it.value }.toMutableList()
         for (m in ints.reversed()) s = cut(s, m.range)
@@ -321,14 +358,24 @@ object ContentScheduleParser {
             if (nums.size >= 2) {
                 row.gain = nums.removeAt(0)
                 row.frames = nums.removeAt(0)
+                row.gainFromBare = true
+                row.framesFromBare = true
             } else if (nums.size == 1) {
                 val n = nums[0].toIntOrNull() ?: 0
-                if (n > 240) row.frames = nums.removeAt(0) else row.gain = nums.removeAt(0)
+                if (n > 240) {
+                    row.frames = nums.removeAt(0)
+                    row.framesFromBare = true
+                } else {
+                    row.gain = nums.removeAt(0)
+                    row.gainFromBare = true
+                }
             }
         } else if (row.gain == null && nums.isNotEmpty()) {
             row.gain = nums.removeAt(0)
+            row.gainFromBare = true
         } else if (row.frames == null && nums.isNotEmpty()) {
             row.frames = nums.removeAt(0)
+            row.framesFromBare = true
         }
 
         s = LABEL_LEFTOVER_RE.replace(s, " ")
@@ -600,6 +647,9 @@ object ContentScheduleParser {
                     gain = gRes.name,
                     gainIndex = gRes.index,
                     frames = frames,
+                    mosaic = r.mosaic,
+                    horizontalScale = r.hScale,
+                    verticalScale = r.vScale,
                     maxAltDeg = ev?.maxAltDeg,
                     verdict = ev?.verdict ?: "fair",
                     reasoning = rec?.reasoning.orEmpty(),
