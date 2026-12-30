@@ -261,7 +261,8 @@ class SchedulerViewModel(application: Application) : AndroidViewModel(applicatio
                     frames = frames,
                     maxAltDeg = ev?.maxAltDeg,
                     verdict = ev?.verdict ?: t.verdict,
-                    warnings = warns
+                    warnings = warns,
+                    pushBlocked = false
                 )
             }
             cur.copy(tasks = updated)
@@ -349,6 +350,11 @@ class SchedulerViewModel(application: Application) : AndroidViewModel(applicatio
         val s = cur.settings
         if (cur.tasks.isEmpty()) {
             _state.update { it.copy(statusBanner = "Add or parse at least one target first.", statusIsError = true) }
+            return
+        }
+        val blocked = cur.tasks.firstOrNull { it.pushBlocked }
+        if (blocked != null) {
+            _state.update { it.copy(statusBanner = "'${blocked.name}' has a time problem — edit that row before pushing.", statusIsError = true) }
             return
         }
         val missingCoords = cur.tasks.firstOrNull { it.raHours == null || it.decDeg == null }

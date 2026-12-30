@@ -93,7 +93,8 @@ data class PlannedTask(
     val reasoning: String = "",
     val highlights: List<String> = emptyList(),
     val issues: List<String> = emptyList(),
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    val pushBlocked: Boolean = false
 )
 
 data class TonightPlanResult(

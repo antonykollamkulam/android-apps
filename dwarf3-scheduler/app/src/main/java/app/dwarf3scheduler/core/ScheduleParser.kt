@@ -464,6 +464,17 @@ object ScheduleParser {
             )
         }
 
+        ContentScheduleParser.parse(
+            text = raw,
+            nightDateStr = nightDateStr,
+            tzName = tzName,
+            latDeg = latDeg,
+            lonDeg = lonDeg,
+            minAltDeg = minAltDeg,
+            mountMode = mountMode,
+            catalog = catalog
+        )?.let { return it }
+
         parseTabularSchedule(
             text = raw,
             nightDateStr = nightDateStr,

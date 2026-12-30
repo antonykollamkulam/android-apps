@@ -597,3 +597,163 @@ object ProtoWire {
         val wireTasks = mutableListOf<WireTask>()
         val starts = mutableListOf<Long>()
         val ends = mutableListOf<Long>()
+        for ((idx, t) in tasks.withIndex()) {
+            val (sSnap, eSnap) = snapMinuteWindow(t.startEpoch, t.endEpoch)
+            starts.add(sSnap)
+            ends.add(eSnap)
+            val shRes = DwarfTables.normalizeShutter(t.shutter)
+            val gRes = DwarfTables.normalizeGain(t.gain)
+            val fRes = DwarfTables.normalizeFilter(t.filter)
+            val isMosaic = t.mosaic && !(t.horizontalScale == 100 && t.verticalScale == 100)
+            val hScale = if (isMosaic) maxOf(100, minOf(180, t.horizontalScale)) else 100
+            val vScale = if (isMosaic) maxOf(100, minOf(180, t.verticalScale)) else 100
+            val count = maxOf(0, t.frames)
+            val name = if (t.name.isBlank()) "Target " + (idx + 1) else t.name
+            val paramsJson = pyJsonObject(
+                listOf(
+                    "name" to name,
+                    "wellknownName" to t.name,
+                    "ra" to t.raHours,
+                    "dec" to t.decDeg,
+                    "startTime" to sSnap,
+                    "endTime" to eSnap,
+                    "shutterIndex" to shRes.index,
+                    "shutterName" to shRes.name,
+                    "gainIndex" to gRes.index,
+                    "gainName" to gRes.name,
+                    "count" to count,
+                    "stacked" to 0,
+                    "filterModeIndex" to fRes.index,
+                    "filterModeName" to fRes.name,
+                    "isMosaicMode" to isMosaic,
+                    "horizontalScale" to hScale,
+                    "verticalScale" to vScale,
+                    "rotation" to -1,
+                    "atlasSortTypeValue" to 0,
+                    "cometQueryName" to ""
+                )
+            )
+            val taskId = t.scheduleTaskId ?: genTaskIds[idx]
+            wireTasks.add(
+                WireTask(
+                    scheduleId = schedId,
+                    paramsJson = paramsJson,
+                    state = 0,
+                    code = 0,
+                    createdTime = nowSeconds,
+                    updatedTime = nowSeconds,
+                    scheduleTaskId = taskId,
+                    paramMode = 0,
+                    paramVersion = 1,
+                    createFrom = 2
+                )
+            )
+        }
+        val schedParams = pyJsonObject(
+            listOf(
+                "longitude" to longitude,
+                "latitude" to latitude,
+                "cityName" to cityName,
+                "focusMode" to 0,
+                "calibrationMode" to 0
+            )
+        )
+        val finalName = if (scheduleName.isBlank()) "Tonight's Plan" else scheduleName.trim()
+        return WireSchedule(
+            scheduleId = schedId,
+            scheduleName = finalName,
+            deviceId = deviceId,
+            macAddress = macAddress,
+            startTime = starts.min(),
+            endTime = ends.max(),
+            result = 0,
+            createdTime = nowSeconds,
+            updatedTime = nowSeconds,
+            state = 1,
+            lock = 0,
+            password = "",
+            shootingTasks = wireTasks,
+            paramMode = 0,
+            paramVersion = 1,
+            paramsJson = schedParams,
+            scheduleTime = nowSeconds,
+            syncState = 0
+        )
+    }
+
+    // ---- BLE config frame (restored from the v1.0 release APK) ----
+
+    data class BleConfigResult(
+        val cmd: Int,
+        val code: Int,
+        val wifiMode: Int,
+        val ssid: String,
+        val ip: String
+    )
+
+    fun crc16Modbus(data: ByteArray, offset: Int = 0, length: Int = data.size - offset): Int {
+        var crc = 0xFFFF
+        for (i in offset until offset + length) {
+            crc = crc xor (data[i].toInt() and 0xFF)
+            for (b in 0 until 8) {
+                val lsb = crc and 1
+                crc = crc ushr 1
+                if (lsb != 0) crc = crc xor 0xA001
+            }
+        }
+        return crc and 0xFFFF
+    }
+
+    fun buildBleGetConfigFrame(
+        blePassword: String = DEFAULT_BLE_PASSWORD,
+        clientId: String = BLE_CLIENT_ID
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        writeVarintField(1, 1L, out)
+        writeStringField(2, blePassword, out)
+        writeStringField(3, clientId, out)
+        val payload = out.toByteArray()
+        val head = ByteArray(payload.size + 9)
+        head[0] = BLE_FRAME_HEADER
+        head[1] = BLE_PROTOCOL_ID
+        head[2] = BLE_PROTOCOL_ID
+        head[3] = 0
+        head[4] = BLE_PROTOCOL_ID
+        head[5] = 0
+        head[6] = 0
+        head[7] = ((payload.size ushr 8) and 0xFF).toByte()
+        head[8] = (payload.size and 0xFF).toByte()
+        System.arraycopy(payload, 0, head, 9, payload.size)
+        val crc = crc16Modbus(head, 0, head.size)
+        val frame = ByteArray(payload.size + 12)
+        System.arraycopy(head, 0, frame, 0, head.size)
+        frame[head.size] = ((crc ushr 8) and 0xFF).toByte()
+        frame[payload.size + 10] = (crc and 0xFF).toByte()
+        frame[payload.size + 11] = BLE_FRAME_END
+        return frame
+    }
+
+    fun parseBleGetConfigFrame(frame: ByteArray): BleConfigResult? {
+        if (frame.size < 12 || frame[0] != BLE_FRAME_HEADER || frame[frame.size - 1] != BLE_FRAME_END) return null
+        val len = ((frame[7].toInt() and 0xFF) shl 8) or (frame[8].toInt() and 0xFF)
+        val end = len + 9
+        if (len + 12 > frame.size) return null
+        val got = (frame[len + 10].toInt() and 0xFF) or ((frame[end].toInt() and 0xFF) shl 8)
+        if (got != crc16Modbus(frame, 0, end)) return null
+        var cmd = 0
+        var code = 0
+        var wifiMode = 0
+        var ssid = ""
+        var ip = ""
+        for (f in parseFields(frame.copyOfRange(9, end))) {
+            when (f.number) {
+                1 -> cmd = f.varint.toInt()
+                2 -> code = f.varint.toInt()
+                4 -> wifiMode = f.varint.toInt()
+                8 -> ssid = String(f.bytes, Charsets.UTF_8)
+                10 -> ip = String(f.bytes, Charsets.UTF_8)
+            }
+        }
+        return BleConfigResult(cmd, code, wifiMode, ssid, ip)
+    }
+}

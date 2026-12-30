@@ -208,7 +208,7 @@ object DwarfTables {
         filterByName[text]?.let {
             return FilterResult(it.name, it.index, null)
         }
-        if (listOf("duo", "dual", "narrow", "nb", "ha", "oiii", "o3").any { it in text }) {
+        if (text.trim() == "ho" || listOf("duo", "dual", "narrow", "nb", "ha", "oiii", "o3").any { it in text }) {
             val f = ALLOWED_FILTERS_D3[2]
             return FilterResult(f.name, f.index, null)
         }

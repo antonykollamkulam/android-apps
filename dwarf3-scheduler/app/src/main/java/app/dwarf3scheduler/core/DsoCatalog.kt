@@ -39,6 +39,7 @@ object DsoCatalogParser {
         "christmas tree cluster" to "NGC 2264",
         "christmas tree nebula" to "NGC 2264",
         "cone nebula" to "NGC 2264",
+        "cone" to "NGC 2264",
         "fox fur" to "NGC 2264",
         "andromeda" to "M 31",
         "andromeda galaxy" to "M 31",
