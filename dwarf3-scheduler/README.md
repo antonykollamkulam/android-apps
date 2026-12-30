@@ -1,19 +1,72 @@
-# Dwarf 3 Scheduler (Android)
+# Dwarf 3 Scheduler
 
-Native Kotlin + Jetpack Compose Android app for scheduling DWARF 3 astrophotography sessions directly from your phone over Wi-Fi — no computer or server required.
+**A phone app that plans and pushes shooting schedules straight to a DWARF 3 smart telescope over Wi-Fi.**
 
-## Features
-- **Direct Wi-Fi Control**: Talks directly to your DWARF 3 over HTTP (`/deviceInfo` on port `8082`) and WebSocket (Module 13 Shooting Schedule protobufs on port `9900`).
-- **BLE IP Discovery**: Scans nearby Bluetooth LE for your DWARF 3 and queries its Wi-Fi IP via `ResGetconfig`.
-- **Smart Planner**: Paste a schedule table (`Time | Target | Filter | Shutter | Gain | Frames`) or type a natural-language request (e.g. `Shoot Rosette tonight`), or use **Auto-Plan**.
-- **Astronomy & Safety Checks**: Computes dusk/dawn darkness windows, Moon illumination/separation, target altitude curves, 5-minute task gap checks, and dusk/dawn daylight warnings.
-- **Full Schedule Control**: Push with confirmation, conflict replacement (`-16302`), Read schedules from Dwarf, Delete, and prominent Cancel/Stop.
-- **Simulator Mode**: Test full protobuf serialization and firmware constraints offline without a telescope.
+Paste a schedule table or type a request such as `Shoot Rosette tonight`. The app checks dusk and dawn, warns when a slot runs into daylight, and can Cancel/Stop a schedule on the telescope. No computer or server is required.
 
-> **Note:** EQ polar alignment is done in the DwarfLab app first, then push your schedule here.
+It is a native Android app (Kotlin + Jetpack Compose), version 1.0, for Android 8.0 (API 26) and newer.
 
-## Build
+> **EQ alignment is done in the DwarfLab app first.** Polar-align the DWARF 3 in DwarfLab, then push your schedule from this app.
+
+## What it does
+
+- Talks directly to the DWARF 3 over Wi-Fi (HTTP on port 8082 and WebSocket on port 9900).
+- Optional **Scan BLE for IP** to find the telescope and fill in its Wi-Fi address.
+- **Plan** tab: paste a table (`Time | Target | Filter | Shutter | Gain | Frames`) or type a request, or tap **Auto-Plan**.
+- Astronomy checks: dusk/dawn darkness window, Moon, target altitude, and daylight warnings.
+- **Push to Dwarf 3** with a confirmation step. If the telescope already has an overlapping schedule, the app asks whether to replace it.
+- **Dwarf** tab: read schedules stored on the telescope, delete one, or **Cancel / Stop Active Schedule**.
+- **Simulator Mode** on the Setup tab lets you try planning without a telescope.
+
+## Requirements
+
+- Android 8.0 (API 26) or newer.
+- A DWARF 3 on the same Wi-Fi network as the phone (or Simulator Mode for offline practice).
+- About 12 MB download.
+
+## Download
+
+**[Download Dwarf3-Scheduler-v1.0.apk](https://github.com/antonykollamkulam/android-apps/releases/download/dwarf3-scheduler-v1.0/Dwarf3-Scheduler-v1.0.apk)** (version 1.0, versionCode 1, 11,758,688 bytes)
+
+Release page: [Dwarf 3 Scheduler v1.0](https://github.com/antonykollamkulam/android-apps/releases/tag/dwarf3-scheduler-v1.0)
+
+SHA-256: `eeb4f1484497888e56bb54987c8c2c3c98ae8e7e16e815e775db320bb5ac9721`
+
+## Install on Android
+
+These apps are not on Google Play, so Android asks for permission to install them from your browser or Files app.
+
+1. Tap the download link above and save the APK on your phone.
+2. Open the downloaded file (from the download notification, or from **Files > Downloads**).
+3. If Android says installing from this source isn't allowed, tap **Settings**, turn on **Allow from this source**, then go back.
+4. Tap **Install**, then **Open**.
+5. Allow Bluetooth (and Location on older Android versions) if you use **Scan BLE for IP**.
+
+## Setup
+
+1. Put the DWARF 3 and the phone on the same Wi-Fi network. Complete **EQ polar alignment in the DwarfLab app first** if you will shoot in EQ mode.
+2. Open Dwarf 3 Scheduler and go to the **Setup** tab.
+3. Enter the **Dwarf 3 Wi-Fi IP**. Leave WS Port `9900` and HTTP Port `8082` unless you know they differ. You can also tap **Scan BLE for IP**.
+4. Tap **Test Connection**. A successful check shows the telescope name, IP and Wi-Fi details.
+5. Set **Observing Location**: site or city name, latitude, longitude, and timezone (for example `Asia/Kolkata`). The app uses this for dusk, dawn, Moon and altitude.
+
+Default ports and a sample location are filled in; change the IP and location to match your telescope and site.
+
+## How to use it
+
+1. On **Plan**, choose **EQ Mode** or **Alt-Az Mode**. The reminder on that screen is the same as above: do EQ alignment in DwarfLab first.
+2. Paste a schedule table, type a request, or tap **Auto-Plan**, then tap **Parse Plan**.
+3. Review the tasks. Amber warnings flag dusk/dawn daylight, low altitude, and similar issues. Edit or remove a task if needed.
+4. Tap **Push to Dwarf 3**, check the confirmation, then **Confirm Push**.
+5. On **Dwarf**, tap **Read Schedules from Dwarf** to see what is stored. Use **Cancel** on one schedule, or **Cancel / Stop Active Schedule** to stop the loaded plans.
+
+## Source code
+
+The Dwarf 3 Scheduler v1.0 source is in this folder. To build, open the project in Android Studio, or from this folder run:
+
 ```bash
 ./gradlew testDebugUnitTest
 ./gradlew assembleRelease
 ```
+
+Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` from the environment. Keystores, `key.properties` and `local.properties` are not in this repository.
